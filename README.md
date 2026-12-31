@@ -2,7 +2,7 @@
 
 Part 1 is a multilingual sign-in page for a bus tracking hackathon prototype. Try it as a passenger or as the conductor assigned to a driver. The name **KovaiGo** is provisional.
 
-![Yellow and red KovaiGo town bus viewed from the front and side](public/bus/cover-0.webp)
+![Yellow and red KovaiGo town bus viewed from the front and side](public/bus/yellow-red.webp)
 
 ## Try the login page
 
@@ -15,7 +15,7 @@ Choose **Passenger** or **Conductor**, tap **Use demo details**, then **Sign in*
 
 Use the fictional accounts above. Never enter real staff credentials or a ticket machine password. Bus 95 from Singanallur to Gandhipuram is an illustration. There is no connection to TNSTC, ETM devices, payments or location services. Live tracking, fares, trip controls and arrival predictions are outside Part 1.
 
-Drag the bus or focus it and press the arrow keys. **Home** restores the front angle. You can also change its colour, play or pause rotation, and expand the scene. **Esc** closes the expanded view.
+Choose the yellow and red, blue and yellow, or magenta and yellow bus using the swatches, arrows or a horizontal swipe. With the image focused, use the arrow keys, **Home** or **End**. The play button cycles through the buses. Expand the view to inspect each bus and press **Esc** to return.
 
 ## Run the browser demo
 
@@ -67,13 +67,13 @@ The Python tests run against temporary SQLite files. To test PostgreSQL, set `KO
 | --- | --- |
 | `src/main.tsx`, `src/style.css`, `src/copy.ts` | React, TypeScript, Tailwind CSS, Motion, interface and English and Tamil strings |
 | `src/i18n.ts`, `src/languages/`, `src/LanguagePicker.tsx` | Language settings, additional translations and language selection |
-| `src/bus/` | Original Three.js model, lighting, camera and interaction controls |
-| `public/bus/` | 36-angle fallback rendered from the model for browsers without WebGL 2 |
+| `src/bus/` | Photo gallery, swipe handling and keyboard controls |
+| `public/bus/` | Three transparent WebP bus images in the original camera angles |
 | `src/access.ts`, `src/client.ts` | Role validation, test identities and the choice between browser demo and API |
 | `server/main.py` | FastAPI registration, login, session lookup and logout with SQLite or PostgreSQL |
 
-The town bus uses a yellow and red paint scheme, a Tamil destination board and a fictional fleet number. Cobalt, sunset and jade are also available. The route board stays in Tamil as the interface language changes.
+The bus images are AI recreations based on reference photos. Their Tamil signs, route numbers and plates are illustrative. The example route in the header is independent of the vehicles pictured.
 
 Headings prefer locally available Beloved Script. The bundled fallback is Dancing Script. Body text uses locally available Beloved Sans or Outfit, with Noto Sans fonts for regional scripts. Review translations with native speakers before wider release.
 
-The 3D canvas scales with screen size and device density up to 3,840 pixels wide. The backdrop is a generated cityscape, and the bus geometry and livery were created for this project. The [3D bus showcase](https://github.com/alagappan567/bus-3d-ticket-booking-website-showcase) inspired the visual direction.
+The backdrop is a generated cityscape. The [3D bus showcase](https://github.com/alagappan567/bus-3d-ticket-booking-website-showcase) inspired the visual direction.

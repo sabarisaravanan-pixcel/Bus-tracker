@@ -1,265 +1,140 @@
-import { useEffect, useRef, useState } from 'react'
-import { Check, Rotate3d, RotateCcw, Maximize, Minimize, Pause, Play } from 'lucide-react'
-import type { initGL } from './scene'
-
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Check, ChevronLeft, ChevronRight, Maximize, Minimize, Pause, Play } from 'lucide-react'
 import type { Copy } from '../i18n.ts'
-import { HOME, paints } from './paints.ts'
+import { busIndex, paints, swipeDirection } from './paints.ts'
 
-const TAU = 2 * Math.PI
 export function Stage({ t, expanded, toggle }: { t: Copy; expanded: boolean; toggle: () => void }) {
-  const node = useRef<HTMLDivElement>(null),
-    canvas = useRef<HTMLCanvasElement>(null)
-  const shadow = useRef<HTMLDivElement>(null),
-    sprite = useRef<HTMLDivElement>(null),
-    cover = useRef<HTMLImageElement>(null)
-  const state = useRef({ turn: HOME, aim: HOME, paint: 0, spin: false, pointer: -1, x: 0 })
-  const redraw = useRef(() => {})
-  const [paint, setPaint] = useState(0),
-    [spin, setSpin] = useState(false)
-  const [webgl, setWebgl] = useState(false),
-    [engaged, setEngaged] = useState(false)
-  const [sheet, setSheet] = useState(-1),
-    [touched, setTouched] = useState(false)
-  const p = state.current
-  useEffect(() => {
-    const area = node.current!,
-      target = canvas.current!
-    let closed = false,
-      raf = 0,
-      prev = 0
-    let gl: ReturnType<typeof initGL> | undefined
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-    function request() {
-      if (!raf && !closed) raf = requestAnimationFrame(tick)
-    }
-    function lost(e?: Event) {
-      e?.preventDefault()
-      gl?.dispose()
-      gl = undefined
-      setWebgl(false)
-      request()
-    }
-    function tick(time: number) {
-      raf = 0
-      if (closed || document.hidden) return
-      const dt = Math.min(50, time - prev)
-      prev = time
-      if (p.spin) p.aim += dt * 0.00054
-      p.turn += (p.aim - p.turn) * (reduce || p.pointer >= 0 ? 1 : 1 - Math.exp(-dt / 74))
-      if (Math.abs(p.turn - p.aim) < 0.0008) p.turn = p.aim
-      const a = p.turn
-      if (gl)
-        try {
-          gl.show(a, p.paint, area.clientWidth)
-        } catch {
-          lost()
-        }
-      const degrees = Math.round((((((a - HOME) % TAU) + TAU) % TAU) * 360) / TAU)
-      area.setAttribute('aria-valuenow', String(degrees))
-      const s = shadow.current
-      if (s) {
-        const z = Math.abs(Math.cos(a)),
-          x = Math.abs(Math.sin(a))
-        s.style.width = 16 + 74 * z + '%'
-        s.style.transform = 'translate(-50%,-50%) rotate(' + 10 * Math.sin(2 * a) + 'deg)'
-        s.style.height = 12 + x * 13 + '%'
-        s.style.top = 77 + x * 4 + '%'
-      }
-      if (!gl && sprite.current && cover.current) {
-        const k = Math.round(degrees / 10) % 36
-        const ready = Number(sprite.current.dataset.ready) === p.paint
-        sprite.current.style.backgroundPosition = (k % 6) * 20 + '% ' + Math.floor(k / 6) * 20 + '%'
-        sprite.current.style.opacity = ready && k !== 0 ? '1' : '0'
-        cover.current.style.opacity = ready && k !== 0 ? '0' : '1'
-      }
-      if (p.spin || p.aim !== p.turn) request()
-    }
-    redraw.current = request
-    const stage = area.parentElement!
-    const sizeStage = () => {
-      stage.style.setProperty('--unit', stage.clientHeight / 100 + 'px')
-      request()
-    }
-    const ro = new ResizeObserver(sizeStage)
-    ro.observe(stage)
-    sizeStage()
-    document.addEventListener('visibilitychange', request)
-    target.addEventListener('webglcontextlost', lost)
-    async function init() {
-      try {
-        const context = target.getContext('webgl2', {
-          alpha: true,
-          antialias: true,
-          powerPreference: 'low-power',
-        })
-        if (!context) return
-        // Wait for the route-board typeface before baking Tamil labels into textures.
-        const [{ initGL }] = await Promise.all([
-          import('./scene'),
-          document.fonts?.load('700 32px "Noto Sans Tamil Variable"', 'கோவை').catch(() => []),
-        ])
-        if (closed || context.isContextLost()) return
-        gl = initGL(target, context)
-        gl.show(p.turn, p.paint, area.clientWidth)
-        setWebgl(true)
-        request()
-      } catch {
-        lost()
-      }
-    }
-    init()
-    request()
-    return () => {
-      closed = true
-      ro.disconnect()
-      cancelAnimationFrame(raf)
-      document.removeEventListener('visibilitychange', request)
-      target.removeEventListener('webglcontextlost', lost)
-      gl?.dispose()
-    }
-  }, [p])
-  useEffect(() => {
-    if (webgl || !engaged) return
-    let live = true
-    const image = new Image()
-    image.onload = () => {
-      if (live) setSheet(paint)
-    }
-    image.src = '/bus/spin-' + paint + '.webp'
-    return () => {
-      live = false
-    }
-  }, [webgl, engaged, paint])
-  useEffect(() => {
-    redraw.current()
-  }, [sheet, paint, expanded, webgl])
+  const stage = useRef<HTMLElement>(null)
+  const swipe = useRef<{ id: number; x: number; y: number } | null>(null)
+  const [paint, setPaint] = useState(0)
+  const [playing, setPlaying] = useState(false)
 
-  function auto(x: boolean) {
-    p.spin = x
-    setSpin(x)
-    setEngaged(true)
-    if (x) setTouched(true)
-    redraw.current()
+  useEffect(() => {
+    const area = stage.current!
+    const size = () => area.style.setProperty('--unit', area.clientHeight / 100 + 'px')
+    const observer = new ResizeObserver(size)
+    observer.observe(area)
+    size()
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!playing) return
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setPaint((i) => busIndex(i + 1))
+    }, 4500)
+    return () => window.clearInterval(timer)
+  }, [playing])
+
+  function show(index: number) {
+    setPlaying(false)
+    setPaint(busIndex(index))
   }
-  function reset() {
-    auto(false)
-    p.aim = HOME + Math.round((p.turn - HOME) / TAU) * TAU
-    setTouched(false)
-  }
-  function turn(x: number) {
-    auto(false)
-    setTouched(true)
-    p.aim += x
-    redraw.current()
-  }
-  const spinText = spin ? t.pause : t.play
+  const playText = playing ? t.pause : t.play
   const viewText = expanded ? t.exit : t.expand
   return (
-    <section className="stage" aria-label={t.bus}>
+    <section ref={stage} className="stage" aria-label={t.bus}>
       <div className="city-type" aria-hidden="true" data-label="Kovai">
         Kovai
       </div>
       <div
         className="vehicle"
-        ref={node}
         tabIndex={0}
         role="slider"
-        aria-label={t.drag}
-        aria-valuemin={0}
-        aria-valuemax={360}
-        aria-valuenow={0}
+        aria-label={t.color}
+        aria-valuemin={1}
+        aria-valuemax={paints.length}
+        aria-valuenow={paint + 1}
+        aria-valuetext={t.colors[paint]}
         onKeyDown={(e) => {
-          if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'].includes(e.key)) {
-            e.preventDefault()
-            if (e.key === 'Home') reset()
-            else turn(['ArrowLeft', 'ArrowDown'].includes(e.key) ? -0.35 : 0.35)
+          switch (e.key) {
+            case 'ArrowLeft':
+            case 'ArrowDown':
+              show(paint - 1)
+              break
+            case 'ArrowRight':
+            case 'ArrowUp':
+              show(paint + 1)
+              break
+            case 'Home':
+              show(0)
+              break
+            case 'End':
+              show(paints.length - 1)
+              break
+            default:
+              return
           }
+          e.preventDefault()
         }}
         onPointerDown={(e) => {
           if (!e.isPrimary || e.button !== 0) return
-          auto(false)
-          p.pointer = e.pointerId
-          p.x = e.clientX
+          swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
           e.currentTarget.setPointerCapture(e.pointerId)
         }}
-        onPointerMove={(e) => {
-          if (e.pointerId !== p.pointer) return
-          const dx = e.clientX - p.x
-          if (Math.abs(dx) < 1) return
-          p.x = e.clientX
-          turn((-dx / Math.max(260, e.currentTarget.clientWidth)) * 5.6)
+        onPointerUp={(e) => {
+          const start = swipe.current
+          if (!start || start.id !== e.pointerId) return
+          swipe.current = null
+          const step = swipeDirection(e.clientX - start.x, e.clientY - start.y)
+          if (step) show(paint + step)
         }}
         onLostPointerCapture={() => {
-          p.pointer = -1
+          swipe.current = null
         }}
       >
-        <div className="ground-shadow" ref={shadow} />
-        <img
-          className="bus-layer"
-          ref={cover}
-          src={'/bus/cover-' + paint + '.webp'}
-          alt=""
-          hidden={webgl}
-          draggable={false}
-        />
-        <div
-          className="bus-layer"
-          ref={sprite}
-          hidden={webgl}
-          data-ready={sheet}
-          style={{
-            opacity: 0,
-            backgroundImage: sheet === paint ? 'url(/bus/spin-' + paint + '.webp)' : 'none',
-            backgroundSize: '600% 600%',
-          }}
-        />
-        <canvas
-          className="bus-layer"
-          ref={canvas}
-          style={{ opacity: webgl ? 1 : 0 }}
-          aria-hidden="true"
-        />
+        {paints.map(({ id, width, height }, i) => (
+          <div
+            key={id}
+            className={'bus-shot ' + id}
+            style={{ '--aspect': width / height } as CSSProperties}
+            aria-hidden={paint !== i}
+          >
+            <img
+              src={'/bus/' + id + '.webp'}
+              width={width}
+              height={height}
+              draggable={false}
+              alt={t.colors[i]}
+              fetchPriority={i === 0 ? 'high' : 'low'}
+            />
+          </div>
+        ))}
       </div>
       <div className="stage-controls">
         <div className="swatches flex items-center" role="group" aria-label={t.color}>
-          {paints.map((c, i) => (
+          {paints.map(({ id, body, trim }, i) => (
             <button
-              key={c.body}
+              key={id}
               className="swatch"
               aria-label={t.colors[i]}
               title={t.colors[i]}
               aria-pressed={paint === i}
-              onClick={() => {
-                p.paint = i
-                setPaint(i)
-                redraw.current()
-              }}
+              onClick={() => show(i)}
             >
-              <span
-                style={{
-                  background:
-                    i === 0 ? 'linear-gradient(155deg,' + c.body + ' 62%,' + c.trim + ' 62%)' : c.body,
-                }}
-              >
+              <span style={{ background: 'linear-gradient(155deg,' + body + ' 62%,' + trim + ' 62%)' }}>
                 {paint === i && <Check size={13} strokeWidth={3} />}
               </span>
             </button>
           ))}
         </div>
-        {touched || spin ? (
-          <button className="rotate-hint" onClick={reset}>
-            <RotateCcw />
-            {t.reset}
+        <div className="bus-nav">
+          <button aria-label={t.previous} title={t.previous} onClick={() => show(paint - 1)}>
+            <ChevronLeft />
           </button>
-        ) : (
-          <span className="rotate-hint">
-            <Rotate3d />
-            {t.drag}
-          </span>
-        )}
+          <span aria-live={playing ? 'off' : 'polite'}>{t.colors[paint]}</span>
+          <button aria-label={t.next} title={t.next} onClick={() => show(paint + 1)}>
+            <ChevronRight />
+          </button>
+        </div>
         <div className="tools flex items-center justify-end">
-          <button className="round" aria-label={spinText} title={spinText} onClick={() => auto(!spin)}>
-            {spin ? <Pause /> : <Play />}
+          <button
+            className="round"
+            aria-label={playText}
+            title={playText}
+            onClick={() => setPlaying(!playing)}
+          >
+            {playing ? <Pause /> : <Play />}
           </button>
           <button className="round" aria-label={viewText} title={viewText} onClick={toggle}>
             {expanded ? <Minimize /> : <Maximize />}

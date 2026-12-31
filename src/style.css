@@ -208,7 +208,7 @@ header {
   font-family: var(--signature);
   font-weight: 700;
   white-space: nowrap;
-  font-size: min(calc(var(--unit) * 30.3), 15.5vw);
+  font-size: min(calc(var(--unit) * 27.6), 15.5vw);
   letter-spacing: -0.04em;
   line-height: 1.14;
   padding: 0 0.04em 0.02em;
@@ -236,36 +236,81 @@ header {
 }
 .vehicle {
   position: absolute;
-  left: 48.9%;
-  bottom: calc(61px - calc(var(--unit) * 5.7));
-  width: min(102vw, calc(var(--unit) * 211));
-  transform: translateX(-50%);
-  aspect-ratio: 2.52;
+  inset: 19% 0 55px;
+  margin-inline: auto;
+  width: min(96%, calc(var(--unit) * 130));
+  display: grid;
+  grid-template: 100% / 100%;
+  place-items: center;
   cursor: grab;
-  touch-action: pan-y;
-  outline-offset: -15px;
-  animation: arrive 1.05s cubic-bezier(0.19, 0.9, 0.23, 1) both;
+  touch-action: pan-y pinch-zoom;
+  outline-offset: -4px;
+  animation: arrive 0.8s cubic-bezier(0.19, 0.9, 0.23, 1) both;
 }
 .vehicle:active {
   cursor: grabbing;
 }
-.bus-layer {
-  position: absolute;
-  inset: 0;
+.bus-shot {
+  grid-area: 1 / 1;
+  height: min(100%, calc(95vw / var(--aspect)));
+  aspect-ratio: var(--aspect);
+  position: relative;
+  isolation: isolate;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.3s ease;
+}
+.bus-shot[aria-hidden='true'] {
+  opacity: 0;
+}
+.bus-shot img {
   width: 100%;
   height: 100%;
-  pointer-events: none;
+  object-fit: contain;
 }
-.ground-shadow {
+/* The contact shadow belongs to the road. Keep it out of the transparent files. */
+.bus-shot::before {
+  content: '';
   position: absolute;
-  left: 49%;
-  top: 82%;
-  width: 66%;
-  height: 20%;
+  z-index: -1;
+  width: 93%;
+  height: 23%;
+  left: 4%;
+  bottom: -2%;
   border-radius: 50%;
-  transform: translate(-50%, -50%) rotate(9deg);
-  background: radial-gradient(closest-side, #020414ff 10%, #01031bd9 67%, #02072500 100%);
-  filter: blur(6px);
+  transform: rotate(5deg);
+  background: radial-gradient(closest-side, #000315 25%, #000413e6 59%, transparent 100%);
+  filter: blur(5px);
+}
+.bus-shot.blue-yellow::before {
+  width: 97%;
+  left: 3%;
+  bottom: -5%;
+  transform: rotate(4deg);
+}
+.bus-shot.magenta-yellow::before {
+  bottom: -4%;
+  left: 1%;
+  transform: rotate(-7deg);
+}
+.bus-shot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 14% 3.5% at 13% 84%, #000516cc, transparent),
+    radial-gradient(ellipse 18% 4% at 38% 97%, #000312ee, transparent);
+}
+.bus-shot.blue-yellow::after {
+  background:
+    radial-gradient(ellipse 13% 4% at 12% 87%, #000516c9, transparent),
+    radial-gradient(ellipse 16% 3% at 30% 98%, #000312ee, transparent);
+}
+.bus-shot.magenta-yellow::after {
+  background:
+    radial-gradient(ellipse 14% 3.5% at 89% 83%, #000516cc, transparent),
+    radial-gradient(ellipse 16% 4% at 67% 98%, #000312ee, transparent);
 }
 .stage-controls {
   position: absolute;
@@ -306,20 +351,31 @@ header {
 .swatch:hover span {
   transform: scale(1.13);
 }
-.rotate-hint {
-  height: 42px;
-  display: flex;
-  gap: 10px;
+.bus-nav {
+  display: grid;
+  grid-template-columns: 38px minmax(150px, auto) 38px;
+  line-height: 1.35;
   align-items: center;
-  justify-content: center;
+  text-align: center;
   font-size: 14px;
-  font-weight: 650;
-  letter-spacing: 0.02em;
-  color: #f2f8ff;
-  text-shadow: 0 2px 7px #02081c;
+  font-weight: 600;
+  text-shadow: 0 1px 5px #00051e;
+  border-radius: 24px;
+  background-color: #03123370;
+  border: 1px solid #b5d6ff38;
 }
-.rotate-hint svg {
-  width: 19px;
+.bus-nav button {
+  display: grid;
+  place-items: center;
+  height: 39px;
+  border-radius: 50%;
+}
+.bus-nav button:hover {
+  background: #dff1ff24;
+}
+.bus-nav svg {
+  width: 18px;
+  height: 18px;
 }
 .tools {
   gap: 8px;
@@ -343,15 +399,12 @@ header {
   min-height: calc(100svh - var(--bar) - 60px);
 }
 .expanded .vehicle {
-  top: 50%;
-  bottom: auto;
-  transform: translate(-50%, -50%);
-  width: min(107vw, calc(var(--unit) * 231));
+  inset-block: 0 51px;
+  width: 100%;
   animation: none;
 }
 .expanded .city-type {
-  opacity: 0.75;
-  animation: none;
+  visibility: hidden;
 }
 @keyframes arrive {
   from {
@@ -801,13 +854,10 @@ dialog small {
       40% 0;
     mask-image: linear-gradient(#000 72%, transparent 90%);
   }
-  .vehicle {
-    bottom: max(37px, calc(50% - 26vw));
-    width: min(110vw, calc(var(--unit) * 194));
-  }
+
   .city-type {
-    font-size: min(22vw, calc(var(--unit) * 32));
-    top: max(-1%, calc(50% - 35vw));
+    font-size: min(22vw, calc(var(--unit) * 25));
+    top: max(-4%, calc(50% - 35vw));
     transform: translateX(-50%) scaleX(1.1) rotate(-4deg);
   }
 }
@@ -875,8 +925,8 @@ dialog small {
     mask-image: linear-gradient(#000 48%, transparent 71%);
   }
   .city-type {
-    font-size: min(25vw, calc(var(--unit) * 31));
-    top: calc(50% - min(42vw, calc(var(--unit) * 51.5)));
+    font-size: min(23vw, calc(var(--unit) * 22));
+    top: max(-3.6%, calc(50% - 56vw));
     transform: translateX(-50%) scaleX(1.15) rotate(-4deg);
     text-shadow:
       0 2px #8ca8e0,
@@ -885,11 +935,7 @@ dialog small {
       0 10px 14px #04174040;
   }
   .vehicle {
-    width: min(117vw, calc(var(--unit) * 166));
-    bottom: auto;
-    top: 50%;
-    transform: translate(-50%, -44%);
-    left: 48.2%;
+    inset-block: 19% 45px;
   }
   .stage-controls {
     width: calc(var(--dock) - 12px);
@@ -914,16 +960,18 @@ dialog small {
     height: 37px;
     width: 37px;
   }
-  .rotate-hint {
-    font-size: 13px;
-    gap: 5px;
-    letter-spacing: 0;
-  }
-  .rotate-hint svg {
-    width: 17px;
-  }
-  .regional .rotate-hint {
+  .bus-nav {
+    grid-template-columns: 28px minmax(0, 1fr) 28px;
     font-size: 12px;
+    line-height: 1.45;
+    padding-block: 1px;
+  }
+  .bus-nav span {
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .bus-nav button {
+    height: 33px;
   }
   .dock {
     border-radius: 24px;
@@ -1020,7 +1068,11 @@ dialog small {
     font-size: 12px;
   }
   .expanded .vehicle {
-    width: 111vw;
+    inset-block: 0 63px;
+  }
+  .expanded .bus-shot {
+    max-height: calc(98vw / var(--aspect));
+    height: 100%;
   }
   .expanded .backdrop {
     background-size:
@@ -1029,7 +1081,7 @@ dialog small {
     mask-image: none;
   }
   .expanded .stage-controls {
-    bottom: 12svh;
+    bottom: max(10px, env(safe-area-inset-bottom));
   }
 }
 @media (max-height: 770px) and (max-width: 500px) {
@@ -1058,15 +1110,8 @@ dialog small {
   .dock {
     padding-inline: 13px;
   }
-  .regional .rotate-hint svg {
-    display: none;
-  }
   .regional .crew .entry > svg {
     display: none;
-  }
-
-  .rotate-hint {
-    font-size: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1182,10 +1227,6 @@ dialog small {
 .regional input::placeholder {
   font-weight: 470;
 }
-.regional .rotate-hint {
-  font-weight: 600;
-  letter-spacing: 0;
-}
 .regional label {
   line-height: 1.55;
 }
@@ -1211,13 +1252,6 @@ dialog small {
   }
   .swatch {
     width: 28px;
-  }
-  .rotate-hint {
-    line-height: 1.3;
-    text-align: center;
-  }
-  .regional .rotate-hint svg {
-    display: none;
   }
   .regional .crew label {
     font-size: 12px;
@@ -1258,9 +1292,6 @@ dialog small {
     font-size: 15px;
     padding: 12px;
   }
-  .regional .rotate-hint {
-    font-size: 12px;
-  }
   .regional .line-preview {
     font-size: 12px;
     gap: 5px;
@@ -1271,9 +1302,6 @@ dialog small {
   }
   .language {
     padding-inline: 10px;
-  }
-  .rotate-hint svg {
-    display: none;
   }
   .regional .crew .field:not(.field-password) label {
     font-size: 12px;
@@ -1288,6 +1316,10 @@ dialog small {
   }
   .language svg:last-child {
     display: none;
+  }
+  .bus-nav {
+    grid-template-columns: 23px minmax(0, 1fr) 23px;
+    font-size: 11px;
   }
   .swatch {
     width: 25px;
