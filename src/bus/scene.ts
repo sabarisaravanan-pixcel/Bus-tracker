@@ -1,19 +1,24 @@
 import * as T from 'three'
-import {makeBus,paints} from './model.ts'
+import { makeBus, paints } from './model.ts'
 
 // Camera pose for both WebGL and pre-rendered turntable frames.
-export const HOME=.8
-export const RATIO=2.52
-export function place(angle:number){
-  const cam=new T.PerspectiveCamera(15.85,RATIO,.3,65)
-  const x=Math.sin(angle),z=Math.cos(angle),offset=.78*Math.sin(angle*2)
-  const target=new T.Vector3(offset*z,1.68,-offset*x)
-  cam.position.copy(target).add(new T.Vector3(x*Math.cos(.068),Math.sin(.068),z*Math.cos(.068)).multiplyScalar(20.3))
-  cam.lookAt(target);cam.updateMatrixWorld(true)
+export const HOME = 0.8
+export const RATIO = 2.52
+export function place(angle: number) {
+  const cam = new T.PerspectiveCamera(15.85, RATIO, 0.3, 65)
+  const x = Math.sin(angle),
+    z = Math.cos(angle),
+    offset = 0.78 * Math.sin(angle * 2)
+  const target = new T.Vector3(offset * z, 1.68, -offset * x)
+  cam.position
+    .copy(target)
+    .add(new T.Vector3(x * Math.cos(0.068), Math.sin(0.068), z * Math.cos(0.068)).multiplyScalar(20.3))
+  cam.lookAt(target)
+  cam.updateMatrixWorld(true)
   return cam
 }
 
-export const vertexShader=`
+export const vertexShader = `
 varying vec3 world;
 varying vec3 up;
 varying vec2 coords;
@@ -25,7 +30,7 @@ void main(){
 }`
 
 // Stylized dusk reflections, a warm horizon and a cool key light.
-export const fragmentShader=`
+export const fragmentShader = `
 varying vec3 world;
 varying vec3 up;
 varying vec2 coords;
@@ -79,43 +84,61 @@ void main(){
   gl_FragColor=vec4(rgb,pixel.a);
 }`
 
-export function materialColor(tone:string,index:number){
-  const c=tone==='primary'?paints[index]:tone
-  return [1,3,5].map(k=>parseInt(c.slice(k,k+2),16)/255)
+export function materialColor(tone: string, index: number) {
+  const c = tone === 'primary' ? paints[index] : tone
+  return [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16) / 255)
 }
 
-export function initGL(canvas:HTMLCanvasElement,context:WebGL2RenderingContext){
-  const renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true})
-  const scene=new T.Scene()
-  const bus=makeBus()
-  const textures:T.Texture[]=[]
-  let failed=false,oldPaint=-1
-  renderer.debug.onShaderError=()=>{failed=true}
-  const parts=bus.map(({geometry,surface:s})=>{
-    const decal=s.map?new T.CanvasTexture(s.map):null
-    if(decal){decal.anisotropy=4;textures.push(decal)}
-    const material=new T.ShaderMaterial({
-      uniforms:{base:{value:new T.Vector3(...materialColor(s.tone,0))},sheen:{value:s.gloss},
-        light:{value:s.glow},mapped:{value:!!s.map},decal:{value:decal}},
-      vertexShader,fragmentShader,transparent:s.alpha,depthWrite:!s.alpha,side:T.FrontSide
+export function initGL(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
+  const renderer = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true })
+  const scene = new T.Scene()
+  const bus = makeBus()
+  const textures: T.Texture[] = []
+  let failed = false,
+    oldPaint = -1
+  renderer.debug.onShaderError = () => {
+    failed = true
+  }
+  const parts = bus.map(({ geometry, surface: s }) => {
+    const decal = s.map ? new T.CanvasTexture(s.map) : null
+    if (decal) {
+      decal.anisotropy = 4
+      textures.push(decal)
+    }
+    const material = new T.ShaderMaterial({
+      uniforms: {
+        base: { value: new T.Vector3(...materialColor(s.tone, 0)) },
+        sheen: { value: s.gloss },
+        light: { value: s.glow },
+        mapped: { value: !!s.map },
+        decal: { value: decal },
+      },
+      vertexShader,
+      fragmentShader,
+      transparent: s.alpha,
+      depthWrite: !s.alpha,
+      side: T.FrontSide,
     })
-    scene.add(new T.Mesh(geometry,material))
-    return {material,tone:s.tone}
+    scene.add(new T.Mesh(geometry, material))
+    return { material, tone: s.tone }
   })
   return {
-    show(angle:number,paint:number,width:number){
-      if(oldPaint!==paint){
-        parts.forEach(p=>p.material.uniforms.base.value.fromArray(materialColor(p.tone,paint)))
-        oldPaint=paint
+    show(angle: number, paint: number, width: number) {
+      if (oldPaint !== paint) {
+        parts.forEach((p) => p.material.uniforms.base.value.fromArray(materialColor(p.tone, paint)))
+        oldPaint = paint
       }
-      const w=Math.min(3840,Math.round(width*Math.min(2,devicePixelRatio)*1.2))
-      if(w&&canvas.width!==w)renderer.setSize(w,Math.round(w/RATIO),false)
-      renderer.render(scene,place(angle))
-      if(failed)throw Error('Shader unavailable')
+      const w = Math.min(3840, Math.round(width * Math.min(2, devicePixelRatio) * 1.2))
+      if (w && canvas.width !== w) renderer.setSize(w, Math.round(w / RATIO), false)
+      renderer.render(scene, place(angle))
+      if (failed) throw Error('Shader unavailable')
     },
-    dispose(){
-      textures.forEach(t=>t.dispose());bus.forEach(b=>b.geometry.dispose())
-      parts.forEach(p=>p.material.dispose());scene.clear();renderer.dispose()
-    }
+    dispose() {
+      textures.forEach((t) => t.dispose())
+      bus.forEach((b) => b.geometry.dispose())
+      parts.forEach((p) => p.material.dispose())
+      scene.clear()
+      renderer.dispose()
+    },
   }
 }
