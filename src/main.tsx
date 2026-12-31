@@ -12,7 +12,6 @@ import {
   X,
   CircleHelp,
   BusFront,
-  Languages,
   CircleCheck,
   LoaderCircle,
   BadgeCheck,
@@ -30,25 +29,26 @@ import {
   type Role,
 } from './access.ts'
 import { restore, login, logout, useApi } from './client.ts'
-import { en, ta as tamil } from './copy'
+import { readLocale, translations, type Copy, type Locale } from './i18n.ts'
+import { LanguagePicker } from './LanguagePicker'
 import { Stage } from './bus/Stage'
 import './style.css'
 
-type Msg = keyof typeof en.errors
+type Msg = keyof Copy['errors']
 function message(e: unknown): Msg {
   const m = e instanceof Error ? e.message : ''
-  return Object.hasOwn(en.errors, m) ? (m as Msg) : 'network'
+  return Object.hasOwn(translations.en.errors, m) ? (m as Msg) : 'network'
 }
 
 function App() {
-  const [ta, setTa] = useState(() => {
+  const [locale, setLocale] = useState<Locale>(() => {
     try {
-      return localStorage.getItem('kg.language') === 'ta'
+      return readLocale(localStorage.getItem('kg.language'))
     } catch {
-      return false
+      return 'en'
     }
   })
-  const t = ta ? tamil : en
+  const t = translations[locale]
   const [role, setRole] = useState<Role>('passenger')
   const passenger = role === 'passenger'
   const [fields, setFields] = useState<Details>(blank)
@@ -77,13 +77,13 @@ function App() {
   }
   const keys: Field[] = passenger ? ['email', 'password'] : ['driver', 'conductor', 'password']
   useEffect(() => {
-    document.documentElement.lang = ta ? 'ta' : 'en'
+    document.documentElement.lang = locale
     try {
-      localStorage.setItem('kg.language', ta ? 'ta' : 'en')
+      localStorage.setItem('kg.language', locale)
     } catch {
       /* optional */
     }
-  }, [ta])
+  }, [locale])
   useEffect(() => {
     restore()
       .then((session) => {
@@ -216,7 +216,7 @@ function App() {
   }
   return (
     <MotionConfig reducedMotion="user">
-      <main className={'page' + (expanded ? ' expanded' : '') + (ta ? ' tamil' : '')}>
+      <main className={'page' + (expanded ? ' expanded' : '') + (locale !== 'en' ? ' regional' : '')}>
         <div className="backdrop" />
         <header>
           <div className="brand flex items-center" aria-label="KovaiGo">
@@ -234,14 +234,7 @@ function App() {
             <span>{t.end}</span>
           </div>
           <div className="nav-tools flex items-center">
-            <button
-              className="language flex items-center"
-              aria-label={ta ? 'English' : 'தமிழ்'}
-              onClick={() => setTa(!ta)}
-            >
-              <Languages size={18} />
-              {ta ? 'English' : 'தமிழ்'}
-            </button>
+            <LanguagePicker current={locale} onSelect={setLocale} />
             <button
               className="round help"
               aria-label={t.help}
@@ -252,7 +245,7 @@ function App() {
             </button>
           </div>
         </header>
-        <Stage ta={ta} expanded={expanded} toggle={() => setExpanded(!expanded)} />
+        <Stage t={t} expanded={expanded} toggle={() => setExpanded(!expanded)} />
         <motion.div
           initial={{ opacity: 0.3, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
@@ -310,7 +303,7 @@ function App() {
                         {value === role && (
                           <motion.span
                             layoutId="active-role"
-                            transition={{ type: 'spring', stiffness: 480, damping: 38 }}
+                            transition={{ type: 'spring', stiffness: 390, damping: 26 }}
                           />
                         )}
                         {value === 'passenger' ? <UserRound size={18} /> : <ContactRound size={18} />}
@@ -325,7 +318,7 @@ function App() {
                     </button>
                   )}
                 </div>
-                <div className={'inputs ' + (passenger ? 'pass' : 'crew')}>
+                <div key={role} className={'inputs ' + (passenger ? 'pass' : 'crew')}>
                   {keys.map(field)}
                   <button className="primary" type="submit" ref={submitRef}>
                     {pending && <LoaderCircle size={19} className="animate-spin" />}

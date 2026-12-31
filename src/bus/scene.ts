@@ -1,18 +1,19 @@
 import * as T from 'three'
-import { makeBus, paints } from './model.ts'
+import { makeBus } from './model.ts'
+import { paints } from './paints.ts'
 
 // Camera pose for both WebGL and pre-rendered turntable frames.
-export const HOME = 0.8
+export { HOME } from './paints.ts'
 export const RATIO = 2.52
 export function place(angle: number) {
-  const cam = new T.PerspectiveCamera(15.85, RATIO, 0.3, 65)
+  const cam = new T.PerspectiveCamera(19.52, RATIO, 0.3, 65)
   const x = Math.sin(angle),
     z = Math.cos(angle),
-    offset = 0.78 * Math.sin(angle * 2)
+    offset = 1.04 * Math.sin(angle * 2)
   const target = new T.Vector3(offset * z, 1.68, -offset * x)
   cam.position
     .copy(target)
-    .add(new T.Vector3(x * Math.cos(0.068), Math.sin(0.068), z * Math.cos(0.068)).multiplyScalar(20.3))
+    .add(new T.Vector3(x * Math.cos(0.03), Math.sin(0.03), z * Math.cos(0.03)).multiplyScalar(16.95))
   cam.lookAt(target)
   cam.updateMatrixWorld(true)
   return cam
@@ -69,14 +70,14 @@ void main(){
   if(abs(sheen-.49)<.002){
     float stripe=smoothstep(.2,.99,coords.x)*.003+.014*sin(world.x*.7);
     rim=env(normalize(r+vec3(.03*cos(world.x*4.),stripe+.053,0.)));
-    color*=.62;rim*=vec3(.75,.85,.88);
+    color*=.96;rim*=vec3(.49,.62,.74);
   }
   if(abs(sheen-.68)<.002){
     rim=mix(vec3(.05,.10,.19),rim*.78,smoothstep(1.45,3.46,world.y));
     rim+=.11*vec3(.35,.45,.81)*smoothstep(-.46,.52,sin((world.z+world.y*.68)*4.));
   }
   vec3 livery=color*illumination;
-  if(!mapped&&abs(sheen-.39)<.002) livery*=.79+.26*smoothstep(.22,.88,world.y);
+  if(!mapped&&abs(sheen-.39)<.002) livery*=vec3(1.09,.97,.78)*(.86+.22*smoothstep(.15,1.6,world.y));
   vec3 surface=livery*(1.-.3*sheen)+rim*(sheen*(.60+fresnel));
   surface+=vec3(.92,.94,1.)*fresnel*.34*sheen;
   surface+=vec3(.32,.36,.55)*sheen*exp(-abs(world.y-1.61)*8.);
@@ -85,7 +86,16 @@ void main(){
 }`
 
 export function materialColor(tone: string, index: number) {
-  const c = tone === 'primary' ? paints[index] : tone
+  const c =
+    tone === 'primary'
+      ? paints[index].body
+      : tone === 'trim'
+        ? paints[index].trim
+        : tone === 'lettering'
+          ? index === 1
+            ? '#ffffff'
+            : '#681625'
+          : tone
   return [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16) / 255)
 }
 

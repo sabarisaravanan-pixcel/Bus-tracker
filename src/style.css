@@ -1,9 +1,17 @@
 @import 'tailwindcss';
-@import '@fontsource/anton/latin-400.css';
-@import '@fontsource-variable/manrope';
+@import '@fontsource-variable/outfit';
+@import '@fontsource-variable/dancing-script';
+@import '@fontsource-variable/noto-sans-devanagari';
+@import '@fontsource-variable/noto-sans-malayalam';
+@import '@fontsource-variable/noto-sans-kannada';
+@import '@fontsource-variable/noto-sans-telugu';
 @import '@fontsource-variable/noto-sans-tamil';
 :root {
-  font-family: 'Manrope Variable', 'Noto Sans Tamil Variable', sans-serif;
+  --signature: 'Beloved Script', 'Beloved', 'beloved-script', 'Dancing Script Variable', cursive;
+  font-family:
+    'Beloved Sans', 'beloved-sans', 'Outfit Variable', 'Noto Sans Tamil Variable',
+    'Noto Sans Devanagari Variable', 'Noto Sans Malayalam Variable', 'Noto Sans Kannada Variable',
+    'Noto Sans Telugu Variable', sans-serif;
   color: #f8fbff;
   background: #060d1d;
   color-scheme: dark;
@@ -98,7 +106,11 @@ header {
   text-shadow: 0 2px 12px #03133288;
 }
 .brand > span {
-  transform: skew(-7deg);
+  font-family: var(--signature);
+  font-weight: 700;
+  font-size: 1.2em;
+  letter-spacing: -0.04em;
+  transform: rotate(-4deg);
 }
 .brand > span span {
   color: var(--ice);
@@ -190,12 +202,14 @@ header {
 }
 .city-type {
   position: absolute;
-  top: max(-1%, calc(50% - 34vw));
+  top: max(-5.7%, calc(50% - 34vw));
   left: 50%;
-  transform: translateX(-50%) scaleX(1.58);
-  font-family: Anton, Impact, sans-serif;
-  font-size: min(calc(var(--unit) * 35), 16.4vw);
-  letter-spacing: 0.006em;
+  transform: translateX(-50%) scaleX(1.38) rotate(-4deg);
+  font-family: var(--signature);
+  font-weight: 700;
+  white-space: nowrap;
+  font-size: min(calc(var(--unit) * 30.3), 15.5vw);
+  letter-spacing: -0.04em;
   line-height: 1.14;
   padding: 0 0.04em 0.02em;
   color: #8ba9e3;
@@ -222,9 +236,9 @@ header {
 }
 .vehicle {
   position: absolute;
-  left: 48.5%;
+  left: 48.9%;
   bottom: calc(61px - calc(var(--unit) * 5.7));
-  width: min(99vw, calc(var(--unit) * 214));
+  width: min(102vw, calc(var(--unit) * 211));
   transform: translateX(-50%);
   aspect-ratio: 2.52;
   cursor: grab;
@@ -668,15 +682,15 @@ dialog small {
   font-size: 13px;
   color: #cdddfa;
 }
-.tamil .line-preview,
-.tamil .roles button,
-.tamil .sample {
+.regional .line-preview,
+.regional .roles button,
+.regional .sample {
   font-size: 14px;
 }
-.tamil .field input::placeholder {
+.regional .field input::placeholder {
   font-size: 14px;
 }
-.tamil .primary {
+.regional .primary {
   font-size: 15px;
 }
 @media (min-width: 1600px) {
@@ -736,7 +750,7 @@ dialog small {
   .inputs.crew {
     grid-template-columns: 1fr 1fr 1.4fr 0.72fr;
   }
-  .tamil .crew {
+  .regional .crew {
     grid-template-columns: 1fr 1fr 1.18fr 0.84fr;
   }
 }
@@ -760,7 +774,7 @@ dialog small {
     gap: 9px;
     padding-right: 12px;
   }
-  .tamil .line-preview {
+  .regional .line-preview {
     font-size: 13px;
   }
   .dock {
@@ -794,7 +808,7 @@ dialog small {
   .city-type {
     font-size: min(22vw, calc(var(--unit) * 32));
     top: max(-1%, calc(50% - 35vw));
-    transform: translateX(-50%) scaleX(1.35);
+    transform: translateX(-50%) scaleX(1.1) rotate(-4deg);
   }
 }
 @media (max-width: 735px) {
@@ -824,7 +838,7 @@ dialog small {
     min-width: 36px;
     font-size: 14px;
   }
-  .tamil .line-preview {
+  .regional .line-preview {
     gap: 7px;
     font-size: 12px;
   }
@@ -861,9 +875,9 @@ dialog small {
     mask-image: linear-gradient(#000 48%, transparent 71%);
   }
   .city-type {
-    font-size: min(24vw, calc(var(--unit) * 34));
-    top: calc(50% - min(35vw, calc(var(--unit) * 42)));
-    transform: translateX(-50%) scaleX(1.3);
+    font-size: min(25vw, calc(var(--unit) * 31));
+    top: calc(50% - min(42vw, calc(var(--unit) * 51.5)));
+    transform: translateX(-50%) scaleX(1.15) rotate(-4deg);
     text-shadow:
       0 2px #8ca8e0,
       0 4px #708fc9,
@@ -871,7 +885,7 @@ dialog small {
       0 10px 14px #04174040;
   }
   .vehicle {
-    width: min(111vw, calc(var(--unit) * 163));
+    width: min(117vw, calc(var(--unit) * 166));
     bottom: auto;
     top: 50%;
     transform: translate(-50%, -44%);
@@ -908,7 +922,7 @@ dialog small {
   .rotate-hint svg {
     width: 17px;
   }
-  .tamil .rotate-hint {
+  .regional .rotate-hint {
     font-size: 12px;
   }
   .dock {
@@ -933,7 +947,7 @@ dialog small {
   }
   .inputs.pass,
   .inputs.crew,
-  .tamil .inputs.crew {
+  .regional .inputs.crew {
     grid-template-columns: 1fr 1fr;
     gap: 13px 11px;
     margin-top: 15px;
@@ -953,7 +967,7 @@ dialog small {
     line-height: 21px;
     margin-bottom: 5px;
   }
-  .tamil .crew label {
+  .regional .crew label {
     font-size: 12px;
   }
   .entry {
@@ -1002,7 +1016,7 @@ dialog small {
   .profile p {
     font-size: 15px;
   }
-  .tamil .status {
+  .regional .status {
     font-size: 12px;
   }
   .expanded .vehicle {
@@ -1027,14 +1041,14 @@ dialog small {
   }
   .inputs.pass,
   .inputs.crew,
-  .tamil .inputs.crew {
+  .regional .inputs.crew {
     row-gap: 10px;
     margin-top: 12px;
   }
 }
 @media (max-width: 370px) {
   .line-preview,
-  .tamil .line-preview {
+  .regional .line-preview {
     gap: 6px;
   }
   .route:after,
@@ -1044,15 +1058,13 @@ dialog small {
   .dock {
     padding-inline: 13px;
   }
-  .tamil .rotate-hint svg {
+  .regional .rotate-hint svg {
     display: none;
   }
-  .tamil .crew .entry > svg {
+  .regional .crew .entry > svg {
     display: none;
   }
-  .tamil .crew label {
-    font-size: 11px;
-  }
+
   .rotate-hint {
     font-size: 12px;
   }
@@ -1063,5 +1075,253 @@ dialog small {
   *:after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* The role rail moves as one piece. Only fresh fields animate in, so old
+   credentials leave the DOM as soon as a role changes. */
+.roles button {
+  min-width: 148px;
+  transition: color 0.24s ease;
+}
+.roles button[aria-pressed='true'] svg {
+  animation: badge-pop 0.47s cubic-bezier(0.2, 0.85, 0.23, 1.3);
+}
+.inputs {
+  perspective: 1100px;
+  --from: 34px;
+}
+.inputs.pass {
+  --from: -34px;
+}
+.inputs > * {
+  transform-origin: center bottom;
+  animation: role-in 0.42s cubic-bezier(0.18, 0.76, 0.23, 1) both;
+}
+.inputs > :nth-child(2) {
+  animation-delay: 55ms;
+}
+.inputs > :nth-child(3) {
+  animation-delay: 100ms;
+}
+.inputs > :nth-child(4) {
+  animation-delay: 140ms;
+}
+@keyframes role-in {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--from), 9px, -16px) rotateX(10deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes badge-pop {
+  0% {
+    transform: rotate(-12deg) scale(0.68);
+  }
+  68% {
+    transform: rotate(6deg) scale(1.12);
+  }
+  100% {
+    transform: none;
+  }
+}
+.language {
+  white-space: nowrap;
+  gap: 8px;
+}
+.language-picker[open] {
+  animation: picker-in 0.28s cubic-bezier(0.18, 0.74, 0.22, 1);
+}
+.language-picker h2 {
+  font-size: clamp(17px, 4vw, 22px);
+  line-height: 1.45;
+}
+.locales {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 21px;
+}
+.locales button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px;
+  gap: 6px;
+  border: 1px solid #c6dcff40;
+  background: #0715337d;
+  border-radius: 15px;
+  font-size: 16px;
+  min-height: 58px;
+  font-weight: 630;
+}
+.locales button:hover {
+  background-color: #253d69;
+  border-color: #bfeaffaa;
+}
+.locales button[aria-pressed='true'] {
+  background: linear-gradient(115deg, #eafbff, #93c8ff);
+  color: #0a2241;
+}
+@keyframes picker-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.swatch:first-child span {
+  color: #412000;
+}
+.regional input::placeholder {
+  font-weight: 470;
+}
+.regional .rotate-hint {
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.regional label {
+  line-height: 1.55;
+}
+.regional .roles button {
+  letter-spacing: 0;
+}
+@media (max-width: 920px) {
+  .language {
+    padding: 0 10px;
+    gap: 5px;
+  }
+  .line-preview {
+    font-size: 13px;
+  }
+  .roles button {
+    min-width: 0;
+  }
+}
+@media (max-width: 735px) {
+  .stage-controls {
+    grid-template-columns: auto 1fr auto;
+    column-gap: 4px;
+  }
+  .swatch {
+    width: 28px;
+  }
+  .rotate-hint {
+    line-height: 1.3;
+    text-align: center;
+  }
+  .regional .rotate-hint svg {
+    display: none;
+  }
+  .regional .crew label {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .regional .line-preview {
+    font-size: 13px;
+  }
+  .regional .roles button {
+    white-space: nowrap;
+  }
+  .language {
+    font-size: 13px;
+  }
+  .brand > span {
+    font-size: 1.15em;
+  }
+  .regional .roles button {
+    font-size: 14px;
+  }
+  .regional .crew .field:not(.field-password) {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+  }
+  .regional .crew .field:not(.field-password) label {
+    display: flex;
+    flex: 1;
+    align-items: flex-end;
+    min-height: 1.5em;
+  }
+}
+@media (max-width: 390px) {
+  .language-picker section {
+    padding: 18px;
+  }
+  .locales button {
+    font-size: 15px;
+    padding: 12px;
+  }
+  .regional .rotate-hint {
+    font-size: 12px;
+  }
+  .regional .line-preview {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .regional .roles button {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .language {
+    padding-inline: 10px;
+  }
+  .rotate-hint svg {
+    display: none;
+  }
+  .regional .crew .field:not(.field-password) label {
+    font-size: 12px;
+  }
+}
+@media (max-width: 352px) {
+  .brand {
+    font-size: 21px;
+  }
+  header {
+    padding-inline: 12px;
+  }
+  .language svg:last-child {
+    display: none;
+  }
+  .swatch {
+    width: 25px;
+  }
+  .swatch span {
+    width: 17px;
+    height: 17px;
+  }
+  .regional .line-preview .route::before,
+  .regional .line-preview .route::after {
+    width: 7px;
+  }
+  .regional .roles button {
+    padding: 0 3px;
+    font-size: 12px;
+  }
+  .regional .sample {
+    font-size: 13px;
+  }
+  .regional .roles button svg {
+    width: 15px;
+  }
+  .regional .entry {
+    padding: 0 9px;
+    gap: 6px;
+  }
+  .regional .entry input::placeholder {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .roles button svg,
+  .language-picker[open],
+  .inputs > * {
+    animation: none !important;
   }
 }

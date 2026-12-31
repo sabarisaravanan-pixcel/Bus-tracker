@@ -1,12 +1,12 @@
 # KovaiGo · Coimbatore bus tracker
 
-Part 1 is a bilingual sign-in page for a bus tracking hackathon prototype. Try it as a passenger or as the conductor assigned to a driver. The name **KovaiGo** is provisional.
+Part 1 is a multilingual sign-in page for a bus tracking hackathon prototype. Try it as a passenger or as the conductor assigned to a driver. The name **KovaiGo** is provisional.
 
-![Blue KovaiGo bus viewed from the front and side](public/bus/cover-0.webp)
+![Yellow and red KovaiGo town bus viewed from the front and side](public/bus/cover-0.webp)
 
 ## Try the login page
 
-Choose **Passenger** or **Conductor**, tap **Use demo details**, then **Sign in**. Check your profile and sign out to switch roles. Select **தமிழ்** for Tamil or **English** to switch back.
+Choose **Passenger** or **Conductor**, tap **Use demo details**, then **Sign in**. Check your profile and sign out to switch roles. The language menu in the top right offers English, Tamil, Hindi, Malayalam, Kannada, Telugu, Tulu (Kannada script) and Konkani (Devanagari). Changing the language leaves the current form intact. Changing roles clears credentials and animates the new fields into place. The app respects the device’s reduced motion setting.
 
 | Role | Email or driver badge | Conductor ID | Sample password |
 | --- | --- | --- | --- |
@@ -65,10 +65,15 @@ The Python tests run against temporary SQLite files. To test PostgreSQL, set `KO
 
 | Path | Purpose |
 | --- | --- |
-| `src/main.tsx`, `src/style.css`, `src/copy.ts` | React, TypeScript, Tailwind CSS, Motion, Tamil and English interface |
+| `src/main.tsx`, `src/style.css`, `src/copy.ts` | React, TypeScript, Tailwind CSS, Motion, interface and English and Tamil strings |
+| `src/i18n.ts`, `src/languages/`, `src/LanguagePicker.tsx` | Language settings, additional translations and language selection |
 | `src/bus/` | Original Three.js model, lighting, camera and interaction controls |
 | `public/bus/` | 36-angle fallback rendered from the model for browsers without WebGL 2 |
 | `src/access.ts`, `src/client.ts` | Role validation, test identities and the choice between browser demo and API |
 | `server/main.py` | FastAPI registration, login, session lookup and logout with SQLite or PostgreSQL |
+
+The town bus uses a yellow and red paint scheme, a Tamil destination board and a fictional fleet number. Cobalt, sunset and jade are also available. The route board stays in Tamil as the interface language changes.
+
+Headings prefer locally available Beloved Script. The bundled fallback is Dancing Script. Body text uses locally available Beloved Sans or Outfit, with Noto Sans fonts for regional scripts. Review translations with native speakers before wider release.
 
 The 3D canvas scales with screen size and device density up to 3,840 pixels wide. The backdrop is a generated cityscape, and the bus geometry and livery were created for this project. The [3D bus showcase](https://github.com/alagappan567/bus-3d-ticket-booking-website-showcase) inspired the visual direction.

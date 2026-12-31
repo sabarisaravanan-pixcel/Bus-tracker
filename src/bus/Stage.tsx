@@ -2,14 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Rotate3d, RotateCcw, Maximize, Minimize, Pause, Play } from 'lucide-react'
 import type { initGL } from './scene'
 
-const colors = ['#366eff', '#ff6028', '#00b59f']
-const names = [
-  ['Cobalt', 'Sunset', 'Jade'],
-  ['நீலம்', 'ஆரஞ்சு', 'பச்சை'],
-]
-const HOME = 0.8,
-  TAU = 2 * Math.PI
-export function Stage({ ta, expanded, toggle }: { ta: boolean; expanded: boolean; toggle: () => void }) {
+import type { Copy } from '../i18n.ts'
+import { HOME, paints } from './paints.ts'
+
+const TAU = 2 * Math.PI
+export function Stage({ t, expanded, toggle }: { t: Copy; expanded: boolean; toggle: () => void }) {
   const node = useRef<HTMLDivElement>(null),
     canvas = useRef<HTMLCanvasElement>(null)
   const shadow = useRef<HTMLDivElement>(null),
@@ -63,10 +60,10 @@ export function Stage({ ta, expanded, toggle }: { ta: boolean; expanded: boolean
       if (s) {
         const z = Math.abs(Math.cos(a)),
           x = Math.abs(Math.sin(a))
-        s.style.width = 17 + 67 * z + '%'
-        s.style.transform = 'translate(-50%,-50%) rotate(' + 9 * Math.sin(2 * a) + 'deg)'
+        s.style.width = 16 + 74 * z + '%'
+        s.style.transform = 'translate(-50%,-50%) rotate(' + 10 * Math.sin(2 * a) + 'deg)'
         s.style.height = 12 + x * 13 + '%'
-        s.style.top = 79 + x * 3 + '%'
+        s.style.top = 77 + x * 4 + '%'
       }
       if (!gl && sprite.current && cover.current) {
         const k = Math.round(degrees / 10) % 36
@@ -96,7 +93,11 @@ export function Stage({ ta, expanded, toggle }: { ta: boolean; expanded: boolean
           powerPreference: 'low-power',
         })
         if (!context) return
-        const { initGL } = await import('./scene')
+        // Wait for the route-board typeface before baking Tamil labels into textures.
+        const [{ initGL }] = await Promise.all([
+          import('./scene'),
+          document.fonts?.load('700 32px "Noto Sans Tamil Variable"', 'கோவை').catch(() => []),
+        ])
         if (closed || context.isContextLost()) return
         gl = initGL(target, context)
         gl.show(p.turn, p.paint, area.clientWidth)
@@ -151,20 +152,19 @@ export function Stage({ ta, expanded, toggle }: { ta: boolean; expanded: boolean
     p.aim += x
     redraw.current()
   }
-  const drag = ta ? 'சுழற்ற இழுக்கவும்' : 'Drag to rotate'
-  const spinText = spin ? (ta ? 'நிறுத்து' : 'Pause rotation') : ta ? 'தானாகச் சுழற்று' : 'Auto-rotate'
-  const viewText = expanded ? (ta ? 'மூடு' : 'Exit 3D view') : ta ? '3D காட்சி' : 'Expand 3D view'
+  const spinText = spin ? t.pause : t.play
+  const viewText = expanded ? t.exit : t.expand
   return (
-    <section className="stage" aria-label={ta ? 'கோவை நகரப் பேருந்து' : 'Coimbatore city bus'}>
-      <div className="city-type" aria-hidden="true" data-label="KOVAI">
-        KOVAI
+    <section className="stage" aria-label={t.bus}>
+      <div className="city-type" aria-hidden="true" data-label="Kovai">
+        Kovai
       </div>
       <div
         className="vehicle"
         ref={node}
         tabIndex={0}
         role="slider"
-        aria-label={drag}
+        aria-label={t.drag}
         aria-valuemin={0}
         aria-valuemax={360}
         aria-valuenow={0}
@@ -221,17 +221,13 @@ export function Stage({ ta, expanded, toggle }: { ta: boolean; expanded: boolean
         />
       </div>
       <div className="stage-controls">
-        <div
-          className="swatches flex items-center"
-          role="group"
-          aria-label={ta ? 'பேருந்து நிறம்' : 'Bus colour'}
-        >
-          {colors.map((c, i) => (
+        <div className="swatches flex items-center" role="group" aria-label={t.color}>
+          {paints.map((c, i) => (
             <button
-              key={c}
+              key={c.body}
               className="swatch"
-              aria-label={names[+ta][i]}
-              title={names[+ta][i]}
+              aria-label={t.colors[i]}
+              title={t.colors[i]}
               aria-pressed={paint === i}
               onClick={() => {
                 p.paint = i
@@ -239,19 +235,26 @@ export function Stage({ ta, expanded, toggle }: { ta: boolean; expanded: boolean
                 redraw.current()
               }}
             >
-              <span style={{ background: c }}>{paint === i && <Check size={13} strokeWidth={3} />}</span>
+              <span
+                style={{
+                  background:
+                    i === 0 ? 'linear-gradient(155deg,' + c.body + ' 62%,' + c.trim + ' 62%)' : c.body,
+                }}
+              >
+                {paint === i && <Check size={13} strokeWidth={3} />}
+              </span>
             </button>
           ))}
         </div>
         {touched || spin ? (
           <button className="rotate-hint" onClick={reset}>
             <RotateCcw />
-            {ta ? 'மீட்டமை' : 'Reset view'}
+            {t.reset}
           </button>
         ) : (
           <span className="rotate-hint">
             <Rotate3d />
-            {drag}
+            {t.drag}
           </span>
         )}
         <div className="tools flex items-center justify-end">
