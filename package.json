@@ -1,0 +1,34 @@
+{
+  "name": "kovai-go",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "dev:api": "vite --mode api",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "build:api": "tsc --noEmit && vite build --mode api --outDir dist/api-app",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.2.0",
+    "@fontsource-variable/noto-sans-tamil": "^5.2.0",
+    "@fontsource/anton": "^5.2.0",
+    "framer-motion": "^12.23.0",
+    "lucide-react": "^0.552.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "three": "^0.181.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.2.1",
+    "@types/react": "^19.2.9",
+    "@types/react-dom": "^19.2.3",
+    "@types/three": "^0.181.0",
+    "@vitejs/plugin-react": "^5.1.1",
+    "tailwindcss": "^4.2.1",
+    "typescript": "5.9.3",
+    "vite": "^7.3.1"
+  }
+}
