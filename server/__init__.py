@@ -1,0 +1,1 @@
+"""Local KovaiGo application."""
