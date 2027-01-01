@@ -59,7 +59,7 @@ export function turntable(
   photo.onerror = () => {
     if (!closed) failure()
   }
-  photo.src = '/models/' + paints[index].id + '.webp'
+  photo.src = '/models/' + paints[index].id + '.webp?v=kovai6'
   return {
     toggle() {
       pointer = undefined

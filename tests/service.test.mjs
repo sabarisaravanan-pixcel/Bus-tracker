@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { readdirSync, readFileSync } from 'node:fs'
+import { fleetOwner } from '../worker/owner.ts'
 import { service } from '../worker/service.ts'
 import { dispatch } from '../src/transit/engine.ts'
 test('hosted fleet isolates identities, survives polling and rejects stale writes', async () => {
@@ -31,7 +32,7 @@ test('hosted fleet isolates identities, survives polling and rejects stale write
       owner,
     )
   assert.equal((await request(null)).status, 401)
-  const t = dispatch('1C-F', 2, Date.now(), 10)
+  const t = dispatch('3E-F', 2, Date.now(), 10)
   const write = { kind: 'control', revision: 0, trip: t }
   assert.equal((await request('A', write, { 'Sec-Fetch-Site': 'cross-site' })).status, 403)
   assert.equal((await request('A', { ...write, trip: { ...t, line: 'invalid' } })).status, 422)
@@ -49,5 +50,16 @@ test('hosted fleet isolates identities, survives polling and rejects stale write
     null,
   )
   assert.equal((await request('A', relay)).status, 409)
+  const privateClient = () =>
+    fleetOwner(
+      new Request('https://demo.invalid/api/fleet', {
+        headers: { 'oai-authenticated-user-email': 'crew@example.test' },
+      }),
+    )
+  assert.equal((await request(await privateClient(), write)).status, 200)
+  const read = await request(await privateClient())
+  assert.equal(read.status, 200)
+  assert.equal((await read.json()).trip.id, t.id)
+  assert.equal((await request(null)).status, 401)
   db.close()
 })

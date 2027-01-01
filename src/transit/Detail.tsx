@@ -1,6 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react'
 import {
   BusFront,
+  Armchair,
+  PersonStanding,
   Clock3,
   IndianRupee,
   Navigation,
@@ -15,13 +17,18 @@ import {
 import { paints } from '../bus/paints.ts'
 import { translations, type Locale } from '../i18n.ts'
 import { TripMap } from './Map'
-import { clock, minsTo, upcoming, type Bus } from './engine.ts'
-import { stopName, fare } from './network.ts'
+import { clock, minsTo, midnight, dayBoard, upcoming, type Bus } from './engine.ts'
+import { stopName, fare, distance, classes } from './network.ts'
 import type { Labels } from './labels.ts'
 
 export type View = { locale: Locale; t: Labels; now: number }
 export function remaining(target: number | null, v: View) {
   const min = minsTo(target, v.now)
+  if (target !== null && midnight(target) > midnight(v.now)) return v.t.tomorrow + ' ' + clock(target)
+  if (target !== null && min && min <= 5) {
+    const sec = Math.ceil((target - v.now) / 1000)
+    return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0')
+  }
   return min === null ? '—' : min === 0 ? v.t.now : min + ' ' + v.t.min
 }
 export function Status({ bus, t, ready }: { bus: Bus; t: Labels; ready?: boolean }) {
@@ -110,7 +117,7 @@ function Itinerary({
       {line.stops.map((id, i) => {
         const passed = !ready && !upcoming(bus, i),
           next = !ready && i === bus.next && !bus.atEnd
-        const cost = fare(line, start, i)
+        const cost = fare(line, start, i, bus.kind)
         const eta = bus.eta[i]
         const desc = i === start ? t.from : i === exit ? t.to : ''
         return (
@@ -133,13 +140,13 @@ function Itinerary({
               {passed ? t.passed : eta === null ? '—' : clock(eta)}
               {next && !bus.overdue && <small>{t.next}</small>}
             </div>
-            <span>{cost === null ? '—' : '₹' + cost}</span>
+            <span>{cost === null ? '—' : '≈ ₹' + cost}</span>
           </div>
         )
       })}
       <p className="kg-note">
         <Info size={14} />
-        {t.data}
+        {t.estimateFare}
       </p>
     </section>
   )
@@ -149,6 +156,7 @@ export function Detail({
   bus,
   v,
   crew = false,
+  riding = false,
   ready = false,
   board = 0,
   exit = bus.line.stops.length - 1,
@@ -157,6 +165,7 @@ export function Detail({
   bus: Bus
   v: View
   crew?: boolean
+  riding?: boolean
   ready?: boolean
   board?: number
   exit?: number
@@ -167,15 +176,36 @@ export function Detail({
   const name = (i: number) => stopName(line.stops[i], locale)
   const missed = !upcoming(bus, board)
   const terminal = bus.atEnd
-  const focus = bus.state === 'waiting' && (board === 0 || crew) ? 0 : crew || missed ? exit : board
+  const focus =
+    riding && bus.state !== 'waiting'
+      ? exit
+      : bus.state === 'waiting' && (board === 0 || crew)
+        ? 0
+        : crew || missed
+          ? exit
+          : board
   const eta = bus.eta[focus]
-  const price = fare(line, board, exit)
+  const price = fare(line, board, exit, bus.kind)
   const waiting = bus.state === 'waiting'
   const estimate = useRef<HTMLDialogElement>(null)
   const lang = translations[locale]
+  const [schedule, showSchedule] = useState(false)
+  const moving = !ready && bus.state === 'moving'
+  const legMeters = terminal ? 0 : Math.round((1 - bus.part) * (line.km[bus.current] ?? 0) * 1000)
+  const done = distance(line, 0, bus.next) - legMeters
+  const total = distance(line, 0, line.stops.length - 1)
+  const rideDistance = distance(line, board, exit)
+  const toGo = Math.max(0, distance(line, 0, exit) - done)
   return (
     <div className="kg-detail">
-      <div className="kg-banner">
+      <div
+        className={
+          'kg-banner ' +
+          (moving ? 'kg-driving ' : '') +
+          (bus.paint === 2 ? 'kg-left ' : '') +
+          (riding ? 'kg-riding' : '')
+        }
+      >
         <div className="kg-hero-text">
           <div className="kg-kicker">
             <b className={'kg-number paint' + bus.paint}>{line.no}</b>
@@ -188,12 +218,33 @@ export function Detail({
           <p>
             {t.via} {stopName(line.via, locale)}
             <span>·</span>
-            {line.km.reduce((s, n) => s + n, 0).toFixed(1)} km
+            {(total / 1000).toFixed(1)} km <span>·</span>
+            {t[bus.kind]}
           </p>
         </div>
-        <img src={'/bus/' + paints[bus.paint].id + '.webp'} alt="" draggable={false} />
+        <div className="kg-lane" aria-hidden="true" />
+        {riding && (
+          <div className="kg-boarding" aria-hidden="true">
+            <PersonStanding />
+            <Armchair />
+          </div>
+        )}
+        <img src={'/bus/' + paints[bus.paint].id + '.webp?v=kovai6'} alt="" draggable={false} />
       </div>
-      <TripMap key={line.id} bus={bus} locale={locale} t={t} ready={ready} />
+      {riding && (
+        <div className="kg-leg">
+          <span>{name(board)}</span>
+          <div className="kg-rail">
+            <span style={{ width: 100 * (1 - Math.min(1, toGo / rideDistance)) + '%' }}>
+              <BusFront size={22} />
+            </span>
+          </div>
+          <span>
+            {name(exit)} <b>{(toGo / 1000).toFixed(2)} km</b>
+          </span>
+        </div>
+      )}
+      <TripMap key={'map-' + line.id} bus={bus} locale={locale} t={t} ready={ready} />
       <div className="kg-well">
         <div className="kg-metrics">
           <div>
@@ -202,6 +253,7 @@ export function Detail({
               {ready ? t.from : terminal ? t.arrived : waiting ? t.stand : t.next}
             </span>
             <strong>{name(ready || waiting ? 0 : bus.next)}</strong>
+            {moving && <small className="kg-meters">{legMeters.toLocaleString('en-IN')} m</small>}
           </div>
           <div>
             <span>
@@ -227,7 +279,10 @@ export function Detail({
               <IndianRupee />
               {t.fare}
             </span>
-            <strong className="kg-cost">{price === null ? '—' : '₹' + price}</strong>
+            <strong className="kg-cost">{price === null ? '—' : '≈ ₹' + price}</strong>
+            <small>
+              {t[bus.kind]} · {(distance(line, board, exit) / 1000).toFixed(1)} km
+            </small>
           </div>
         </div>
         <div className="kg-speed">
@@ -246,9 +301,33 @@ export function Detail({
           </b>
         </div>
         <div className="kg-progress">
-          <span style={{ width: (100 * (bus.current + bus.part)) / (line.stops.length - 1) + '%' }} />
+          <span style={{ width: (100 * Math.max(0, done)) / total + '%' }} />
         </div>
         {action}
+        <details className="kg-timetable" onToggle={(e) => showSchedule(e.currentTarget.open)}>
+          <summary>
+            <Clock3 size={16} />
+            {t.timetable} · {line.no} · {name(board)} <ChevronDown size={16} />
+          </summary>
+          {schedule && (
+            <>
+              <p>
+                {line.no} · {name(board)} → {name(exit)} · IST
+              </p>
+              <p>{t.data}</p>
+              <div className="kg-slots">
+                {dayBoard(line, board, v.now).map(({ at, kind }, i) => (
+                  <span key={i} className={at < v.now ? 'past' : ''}>
+                    {clock(at)}
+                    <small>
+                      {t[kind]} · ≈ ₹{fare(line, board, exit, kind)}
+                    </small>
+                  </span>
+                ))}
+              </div>
+            </>
+          )}
+        </details>
       </div>
       <dialog
         ref={estimate}
@@ -265,12 +344,29 @@ export function Detail({
           </div>
           <p>{t.data}</p>
           <p>{t.explain}</p>
+          <p>{t.estimateFare}</p>
+          <p>
+            {name(board)} → {name(exit)}
+          </p>
+          {classes.map((kind) => (
+            <p key={kind}>
+              {t[kind]} · ≈ ₹{fare(line, board, exit, kind)}
+            </p>
+          ))}
           <p>
             k-NN · {t.sim} · {bus.rate}×
           </p>
         </section>
       </dialog>
-      <Itinerary key={line.id} bus={bus} v={v} crew={crew} ready={ready} board={board} exit={exit} />
+      <Itinerary
+        key={'stops-' + line.id}
+        bus={bus}
+        v={v}
+        crew={crew}
+        ready={ready}
+        board={board}
+        exit={exit}
+      />
     </div>
   )
 }

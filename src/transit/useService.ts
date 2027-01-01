@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { fleet, type Feed, type Trip, type Write } from './engine.ts'
+import { route } from './network.ts'
+import { effective, fleet, type Feed, type Trip, type Write } from './engine.ts'
 
 const empty: Feed = { revision: 0, trip: null, relay: 0, now: 0 }
 
@@ -7,6 +8,8 @@ export function useService(expire: () => void) {
   const [data, update] = useState<Feed>(empty)
   const [now, tick] = useState(Date.now)
   const [busy, setBusy] = useState(false)
+  const [local, setLocal] = useState(false)
+  const sandbox = useRef<Feed | null>(null)
   const [failed, setFailed] = useState(false)
   const [conflict, setConflict] = useState(false)
   const offset = useRef(0)
@@ -18,6 +21,18 @@ export function useService(expire: () => void) {
   const sync = useCallback(async (body?: Write) => {
     const id = ++seq.current,
       before = Date.now()
+    // Only a first, unauthenticated hosted demo can use a transient, isolated
+    // simulation. Never write its commands to a remote fleet or an API account.
+    if (sandbox.current) {
+      const f = sandbox.current
+      if (body?.kind === 'control') {
+        f.trip = body.trip
+        f.revision++
+        f.relay = 0
+      } else if (body?.kind === 'relay' && body.id === f.trip?.id) f.relay = body.on ? before : -before
+      update({ ...f, now: before })
+      return true
+    }
     const abort = new AbortController()
     const cancel = setTimeout(() => abort.abort(), 7500)
     try {
@@ -37,6 +52,15 @@ export function useService(expire: () => void) {
         expired.current()
         return false
       }
+      if (response.status === 401 && !body && applied.current === 0) {
+        sandbox.current = { ...empty, now: Date.now() }
+        applied.current = id
+        setLocal(true)
+        setFailed(false)
+        update({ ...sandbox.current })
+        return true
+      }
+      if (sandbox.current) return false
       if (!response.ok && response.status !== 409) throw Error('service')
       const f: Feed = await response.json()
       if (!Number.isFinite(f.now) || !Number.isInteger(f.revision)) throw Error('snapshot')
@@ -44,6 +68,7 @@ export function useService(expire: () => void) {
       if (id >= applied.current) {
         applied.current = id
         offset.current = f.now - Math.round((before + Date.now()) / 2)
+        if (f.trip && !route(f.trip.line)) f.trip = null
         update((old) => (f.revision >= old.revision ? f : old))
         tick(Date.now() + offset.current)
         setFailed(false)
@@ -92,12 +117,13 @@ export function useService(expire: () => void) {
     }
   }
   return {
-    data,
+    data: data.trip ? { ...data, trip: effective(data.trip, failed ? data.now : now) } : data,
     now,
     fleet: fleet(now, data, failed),
     save,
     failed,
     busy,
+    local,
     conflict,
     sync,
     clear: () => setConflict(false),

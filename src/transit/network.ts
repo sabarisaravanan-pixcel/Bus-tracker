@@ -16,6 +16,9 @@ export const routes = raw.lines.flatMap((l, index) =>
     return {
       ...l,
       index,
+      slots: (reverse ? l.back : l.forward)
+        .split(' ')
+        .map((time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))),
       reverse,
       id: l.no + (reverse ? '-R' : '-F'),
       stops: dir(l.stops),
@@ -33,9 +36,29 @@ export function route(id: string) {
 export function reversed(line: Route) {
   return route(line.no + (line.reverse ? '-F' : '-R'))
 }
-export function fare(line: Route, start: number, end: number) {
-  if (start < 0 || end <= start || end >= line.stops.length) return null
-  return line.fares[end - start]
+export const classes = ['ordinary', 'express', 'deluxe'] as const
+export type FareClass = (typeof classes)[number]
+// Indicative town fares in rupees. Replace with operator fare-stage IDs
+// and the official origin/destination matrix when available.
+const byStage = {
+  ordinary: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+  express: [7, 9, 10, 12, 13, 15, 16, 18, 19, 21],
+  deluxe: [11, 13, 15, 17, 19, 21, 23, 25, 27, 29],
+}
+export function distance(line: Route, start: number, end: number) {
+  return line.km.slice(start, end).reduce((sum, x) => sum + Math.round(x * 1000), 0)
+}
+export function fare(line: Route, start: number, end: number, kind: FareClass = 'ordinary') {
+  if (
+    !Number.isInteger(start) ||
+    !Number.isInteger(end) ||
+    start < 0 ||
+    end <= start ||
+    end >= line.stops.length
+  )
+    return null
+  const stages = Math.ceil(distance(line, start, end) / 2000)
+  return byStage[kind][stages - 1] ?? null
 }
 export function serves(line: Route, from: string, to: string) {
   const a = line.stops.indexOf(from),

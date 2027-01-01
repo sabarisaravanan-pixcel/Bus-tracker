@@ -298,7 +298,10 @@ export function TripMap({
         />
       ))}
       {w > 0 && (
-        <div className={'kg-pin ' + (!live ? 'lost' : '')} style={{ left: px, top: py }}>
+        <div
+          className={'kg-pin ' + (bus.state === 'moving' ? 'rolling ' : '') + (!live ? 'lost' : '')}
+          style={{ left: px, top: py }}
+        >
           <i />
           <b>
             <BusFront size={20} />

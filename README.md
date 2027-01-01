@@ -4,7 +4,7 @@ KovaiGo is a hackathon prototype for Singanallur, Gandhipuram and Ukkadam. A con
 
 ![Yellow and red KovaiGo town bus](public/bus/yellow-red.webp)
 
-**All operating data is simulated.** Five sample routes serve 23 stops in both directions. The map is a diagram. These numbers, vehicle plates, fares and times are illustrative. There is no connection to TNSTC, ETMs or a payment system. No device location is requested or stored.
+**All operating data is simulated.** 22 route numbers serve 24 stops in both directions. See [the schedule and fare sources](PILOT-DATA.md). The map is a diagram. These numbers, vehicle plates, fares and times are illustrative. There is no connection to TNSTC, ETMs or a payment system. No device location is requested or stored.
 
 ## Run the demo
 
@@ -26,9 +26,9 @@ Open the address printed by Vite. Pick a role and click **Use demo details**, th
 
 ## Demo walkthrough
 
-1. In the conductor tab pick Singanallur, route 95 and TN 38 N 5095. Choose **Set waiting** with 5 or 10 minutes. The passenger can see the parked bus. Only **Start trip** releases a manually controlled bus, even after the expected departure time.
-2. In the passenger tab select Sungam and Gandhipuram, or search for 5095. Look for the ₹8 sample fare. The complete route costs ₹12. Select the result to see its diagram and stop times in IST. Tap a stop for its estimate and use the crosshair to follow the vehicle.
-3. Start the bus in the conductor tab. Use **Traffic stop** to hold its position. Its ETA moves later while the bus remains at the same place. **Resume trip** restarts it. **Slow traffic** changes the travel rate. The 10× and 30× options compress elapsed time and predicted arrival intervals for presentations.
+1. In the conductor tab choose Singanallur, route 140 and TN 38 N 4130 (Express). Choose **Set waiting** with 2, 5 or 10 minutes. The bus automatically departs at zero, even when the conductor tab is closed. **Start trip** leaves early.
+2. In passenger view select Hope College to Peelamedu, or search for 4130. The express estimate is ₹9 between those two stops and ₹15 for the full trip to Gandhipuram. See the last departure, upcoming buses and the daily timetable in IST. The **Simulate ride** button on a scheduled bus plays a 30× preview from your boarding stop. **Back to now** restores the clock without changing anyone else’s trip.
+3. After departure open the conductor tab. Use **Traffic stop** to hold its position. Its ETA moves later while the bus remains at the same place. **Resume trip** restarts it. **Slow traffic** changes the travel rate. The 10× and 30× options compress elapsed time and predicted arrival intervals for presentations.
 4. Choose **I’m on board** on the controlled bus in the passenger tab. Select **Lose GPS** on the conductor side. The position freezes and unknown arrival times show a dash. Enable **Passenger backup** to relay a synthetic progress signal. **Restore GPS** puts the crew signal back in charge. A backup expires after 22 seconds without a heartbeat. No coordinates come from the device.
 5. Use **Advance one stop** until arrival. Choose a wait time and **Return trip** to reverse the route with the same vehicle. A new trip has its own tracking identity. Choose **End trip** to clear the dispatch. The **Passenger view** control also lets one presenter see both sides without logging out.
 
@@ -74,13 +74,13 @@ python -m unittest discover -s tests -v
 
 The Python tests use temporary SQLite files. Use `KOVAI_TEST_POSTGRES` only for a disposable test database. The expiry test invalidates every session in it.
 
-The hosted build serves `dist/client` assets with a Worker in `dist/server/index.js`. It expects a private host that supplies a trusted authenticated user ID and a D1 binding named `DB`. One owner can test both demo roles across devices. The host separates sandboxes by that ID. Never accept identity headers directly from the public internet. Local Vite uses the same fleet handler with a local SQLite adapter. The Python build is independent of the Worker. Generated builds, device databases, credentials and host project identity stay out of the public source tree.
+The hosted build serves `dist/client` assets with a Worker in `dist/server/index.js`. It expects a private host that supplies a trusted authenticated user ID or verified host email and a D1 binding named `DB`. One owner can test both demo roles across devices. When the host supplies only a verified email, a one-way digest is used as the partition key. If the initial hosted request returns 401, a labelled in-memory demo can run in that tab. Its changes disappear on reload and are never sent to the hosted fleet. Never accept identity headers directly from the public internet. Local Vite uses the same fleet handler with a local SQLite adapter. The Python build is independent of the Worker. Generated builds, device databases, credentials and host project identity stay out of the public source tree.
 
 ## Data and architecture
 
 | Location | Purpose |
 | --- | --- |
-| `src/transit/network.json` | Terminal IDs, bilingual names, diagram positions, ordered stops, per-leg minutes and kilometres, stage fares and vehicles |
+| `src/transit/network.json` | Terminal IDs, bilingual names, diagram positions, ordered stops, per-leg minutes and kilometres, daily departure slots and vehicles |
 | `src/transit/network.ts` | Direction, route lookup, fare and timing adapters |
 | `src/transit/eta.ts` | Inverse-distance weighted seven-neighbour model using synthetic travel samples, leg length and hour |
 | `src/transit/engine.ts` | Fleet, stop progression, layovers, traffic, signal selection and ETA updates |

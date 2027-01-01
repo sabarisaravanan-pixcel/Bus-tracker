@@ -14,14 +14,25 @@ import type { Copy } from '../i18n.ts'
 import { paints } from './paints.ts'
 import { turntable } from './turntable.ts'
 
-export function Stage({ t, expanded, toggle }: { t: Copy; expanded: boolean; toggle: () => void }) {
+export function Stage({
+  t,
+  expanded,
+  toggle,
+  paint,
+  setPaint,
+}: {
+  t: Copy
+  expanded: boolean
+  toggle: () => void
+  paint: number
+  setPaint: (value: number) => void
+}) {
   const stage = useRef<HTMLElement>(null)
   const scene = useRef<HTMLDivElement>(null)
   const view = useRef<ReturnType<typeof turntable> | null>(null)
   const [degrees, setDegrees] = useState(0)
   const [failed, setFailed] = useState(false)
   const [attempt, retry] = useState(0)
-  const [paint, setPaint] = useState(0)
   const [playing, setPlaying] = useState(false)
 
   useEffect(() => {
@@ -67,6 +78,11 @@ export function Stage({ t, expanded, toggle }: { t: Copy; expanded: boolean; tog
     <section ref={stage} className="stage" aria-label={t.bus}>
       <div className="city-type" aria-hidden="true" data-label="Kovai">
         Kovai
+      </div>
+      <div className="kg-traces" aria-hidden="true">
+        <i />
+        <i />
+        <i />
       </div>
       <div
         className="vehicle"
@@ -125,7 +141,7 @@ export function Stage({ t, expanded, toggle }: { t: Copy; expanded: boolean; tog
             aria-hidden={paint !== i}
           >
             <img
-              src={'/bus/' + id + '.webp'}
+              src={'/bus/' + id + '.webp?v=kovai6'}
               width={width}
               height={height}
               draggable={false}

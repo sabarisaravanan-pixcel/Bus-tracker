@@ -40,7 +40,19 @@ function message(e: unknown): Msg {
   return Object.hasOwn(translations.en.errors, m) ? (m as Msg) : 'network'
 }
 
+const ukkadam: Record<Locale, string> = {
+  en: 'Ukkadam',
+  ta: 'உக்கடம்',
+  hi: 'उक्कडम',
+  te: 'ఉక్కడం',
+  ml: 'ഉക്കടം',
+  kn: 'ಉಕ್ಕಡಂ',
+  kok: 'उक्कडम',
+  tcy: 'ಉಕ್ಕಡಂ',
+}
+
 function App() {
+  const [paint, setPaint] = useState(0)
   const [locale, setLocale] = useState<Locale>(() => {
     try {
       return readLocale(localStorage.getItem('kg.language'))
@@ -242,12 +254,12 @@ function App() {
             </span>
           </div>
           <div className="line-preview flex items-center" aria-label={t.line} title={t.line}>
-            <b>95</b>
-            <span>{t.start}</span>
+            <b>{paint === 2 ? '3E' : '140'}</b>
+            <span>{paint === 0 ? t.start : t.end}</span>
             <span aria-hidden="true" className="route">
               <BusFront size={16} />
             </span>
-            <span>{t.end}</span>
+            <span>{paint === 2 ? ukkadam[locale] : paint === 1 ? t.start : t.end}</span>
           </div>
           <div className="nav-tools flex items-center">
             <LanguagePicker current={locale} onSelect={setLocale} />
@@ -261,7 +273,13 @@ function App() {
             </button>
           </div>
         </header>
-        <Stage t={t} expanded={expanded} toggle={() => setExpanded(!expanded)} />
+        <Stage
+          t={t}
+          paint={paint}
+          setPaint={setPaint}
+          expanded={expanded}
+          toggle={() => setExpanded(!expanded)}
+        />
         <motion.div
           initial={{ opacity: 0.3, y: 15 }}
           animate={{ opacity: 1, y: 0 }}

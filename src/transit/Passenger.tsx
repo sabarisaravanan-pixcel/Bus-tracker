@@ -13,7 +13,17 @@ import {
   List,
   Radio,
 } from 'lucide-react'
-import { indices, matching, upcoming, clock, type Bus } from './engine.ts'
+import {
+  indices,
+  matching,
+  previous,
+  rehearsal,
+  stopDeparture,
+  midnight,
+  upcoming,
+  clock,
+  type Bus,
+} from './engine.ts'
 import { fare, ids, stopName, terminals } from './network.ts'
 import { useRelay, type Service } from './useService.ts'
 import { Detail, StopPicker, Status, Backup, remaining, type View } from './Detail'
@@ -38,18 +48,30 @@ function BusRow({
     { t, locale } = v
   const { board, exit } = indices(bus, from, to)
   const i = from ? board : bus.state === 'waiting' ? 0 : bus.next
-  const price = fare(line, from ? board : 0, exit)
+  const price = fare(line, from ? board : 0, exit, bus.kind)
+  const passed = !!from && !upcoming(bus, i)
+  const at = passed ? stopDeparture(bus, i) : bus.eta[i]
+  const date =
+    at === null
+      ? ''
+      : midnight(at) > midnight(v.now)
+        ? t.tomorrow
+        : midnight(at) < midnight(v.now)
+          ? t.yesterday
+          : ''
   return (
     <button className="kg-row" aria-pressed={selected} onClick={onClick}>
       <div className="kg-row-top">
         <strong className={'kg-number paint' + bus.paint}>{line.no}</strong>
         <span>{bus.reg}</span>
         <b>
-          {bus.overdue
-            ? t.due
-            : bus.state === 'offline' || bus.atEnd
-              ? t[bus.state]
-              : remaining(bus.eta[i], v)}
+          {passed
+            ? t.passed
+            : bus.overdue
+              ? t.due
+              : bus.state === 'offline' || bus.atEnd
+                ? t[bus.state]
+                : remaining(bus.eta[i], v)}
         </b>
       </div>
       <div className="kg-row-main">
@@ -59,10 +81,12 @@ function BusRow({
           </strong>
           <p>
             {t.via} {stopName(line.via, locale)}
-            {price !== null ? ' · ₹' + price : ''}
+            <br />
+            {t[bus.kind]}
+            {price !== null ? ' · ≈ ₹' + price : ''}
           </p>
         </div>
-        <img alt="" src={'/bus/' + paints[bus.paint].id + '.webp'} />
+        <img alt="" src={'/bus/' + paints[bus.paint].id + '.webp?v=kovai6'} />
       </div>
       <div className="kg-row-end">
         <Status bus={bus} t={t} />
@@ -74,7 +98,9 @@ function BusRow({
         ) : (
           <span>
             <Clock3 size={14} />
-            {stopName(line.stops[i], locale)} {bus.eta[i] !== null ? clock(bus.eta[i]!) : ''}
+            {[stopName(line.stops[i], locale), date, at !== null ? clock(at) : '']
+              .filter(Boolean)
+              .join(' · ')}
           </span>
         )}
       </div>
@@ -83,7 +109,7 @@ function BusRow({
 }
 
 function Ride({
-  bus,
+  bus: serviceBus,
   board,
   exit,
   v,
@@ -98,15 +124,27 @@ function Ride({
   relayAllowed: boolean
 }) {
   const [riding, ride] = useState(false)
+  const [demo, setDemo] = useState(0)
+  const bus = demo ? rehearsal(serviceBus, board, v.now, demo, exit) : serviceBus
   const { t, locale } = v
-  const active = riding && upcoming(bus, exit) && !bus.atEnd
+  const active = (demo > 0 || riding) && bus.current < exit
   const canRelay = relayAllowed && active && bus.custom && bus.state !== 'waiting'
   const [relay, toggle] = useRelay(canRelay ? bus.id : undefined, service.sync)
   const reached = bus.current >= exit
+  const canBoard = bus.current >= board && !reached && (active || bus.state !== 'offline')
+  function follow(button: HTMLButtonElement) {
+    button
+      .closest('.kg-detail')
+      ?.scrollIntoView({
+        block: 'start',
+        behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth',
+      })
+  }
   const destination = stopName(bus.line.stops[exit], locale)
   return (
     <Detail
       bus={bus}
+      riding={active}
       v={v}
       board={board}
       exit={exit}
@@ -123,10 +161,11 @@ function Ride({
                   : stopName(bus.line.stops[board], locale)}
               </p>
             </div>
-            {!reached && (
+            {canBoard && !demo && (
               <button
                 className={'kg-button ' + (active ? 'muted' : '')}
-                onClick={() => {
+                onClick={(e) => {
+                  if (!active) follow(e.currentTarget)
                   ride(!active)
                   toggle(false)
                 }}
@@ -136,6 +175,19 @@ function Ride({
               </button>
             )}
           </div>
+          {!bus.custom && (!riding || reached) && (
+            <button
+              className="kg-demo-trip"
+              onClick={(e) => {
+                if (!demo) follow(e.currentTarget)
+                ride(false)
+                setDemo(demo ? 0 : v.now)
+              }}
+            >
+              <BusFront size={16} />
+              {demo ? t.backToNow : t.tryRide} · 30×
+            </button>
+          )}
           {canRelay && <Backup t={t} enabled={relay} change={toggle} />}
         </div>
       }
@@ -158,16 +210,21 @@ export function Passenger({ v, service, preview }: { v: View; service: Service; 
     ...ids.filter((s) => !terminals.includes(s)).sort((a, b) => stopName(a).localeCompare(stopName(b))),
   ]
   const buses = matching(service.fleet, from, to, query)
+  const last = previous(service.fleet, from, to, query)
   const fixed = service.fleet.find((b) => b.id === chosen)
-  const selected = mobile && chosen && !fixed ? undefined : (fixed ?? buses[0])
+  const selected = mobile && chosen && !fixed ? undefined : (fixed ?? buses[0] ?? last)
   useEffect(() => {
     if (mobile && chosen && !fixed) {
       detail(false)
       choose('')
     }
   }, [fixed?.id, mobile, chosen])
+  const pinned =
+    selected && selected !== last && from && !upcoming(selected, selected.line.stops.indexOf(from))
+      ? selected
+      : undefined
   const selectable =
-    selected && !buses.slice(0, limit).some((b) => b.id === selected.id)
+    selected && !pinned && selected !== last && !buses.slice(0, limit).some((b) => b.id === selected.id)
       ? [selected, ...buses.filter((b) => b.id !== selected.id)]
       : buses
   function reset() {
@@ -276,12 +333,40 @@ export function Passenger({ v, service, preview }: { v: View; service: Service; 
           <div className="kg-total">
             <h2>
               <BusFront size={17} />
-              {t.buses} <span>{selectable.length}</span>
+              {t.buses} <span>{selectable.length + (last ? 1 : 0) + (pinned ? 1 : 0)}</span>
             </h2>
             <small>{t.city}</small>
           </div>
         </section>
         <div className="kg-results" ref={list}>
+          {pinned && (
+            <BusRow
+              key={pinned.id}
+              bus={pinned}
+              from={from}
+              to={to}
+              selected={true}
+              v={v}
+              onClick={() => show(pinned)}
+            />
+          )}
+          {last && (
+            <>
+              <h3 className="kg-group">
+                {t.recent} · {stopName(from, locale)}
+              </h3>
+              <BusRow
+                key={last.id}
+                bus={last}
+                from={from}
+                to={to}
+                selected={last === selected}
+                v={v}
+                onClick={() => show(last)}
+              />
+              {selectable.length > 0 && <h3 className="kg-group">{t.nextTrip}</h3>}
+            </>
+          )}
           {selectable.slice(0, limit).map((b) => (
             <BusRow
               key={b.id}

@@ -17,7 +17,7 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import { dispatch, tracked, control, clock, type Command } from './engine.ts'
-import { vehicles, routes, terminals, reversed, stopName } from './network.ts'
+import { classes, vehicles, routes, terminals, reversed, stopName } from './network.ts'
 import type { Service } from './useService.ts'
 import { Detail, StopPicker, Status, type View } from './Detail'
 import { paints } from '../bus/paints.ts'
@@ -52,7 +52,7 @@ export function Crew({ v, service, peek }: { v: View; service: Service; peek: ()
   }
   const waitOptions = (
     <div className="kg-segments">
-      {[5, 10].map((m) => (
+      {[2, 5, 10].map((m) => (
         <button key={m} aria-pressed={delay === m} onClick={() => setDelay(m)}>
           {m} {t.min}
         </button>
@@ -90,7 +90,7 @@ export function Crew({ v, service, peek }: { v: View; service: Service; peek: ()
                     >
                       {lines.map((l) => (
                         <option key={l.id} value={l.id}>
-                          {l.no} · {stopName(l.to, locale)}
+                          {l.no} · {stopName(l.to, locale)} · {t.via} {stopName(l.via, locale)}
                         </option>
                       ))}
                     </select>
@@ -99,10 +99,30 @@ export function Crew({ v, service, peek }: { v: View; service: Service; peek: ()
                 </label>
                 <div className="kg-vehicles">
                   <p>{t.vehicle}</p>
-                  {vehicles.map((a, i) => (
-                    <button key={i} aria-pressed={vehicle === i} onClick={() => setVehicle(i)}>
-                      <img src={'/bus/' + paints[a.paint].id + '.webp'} alt="" />
-                      {a.id}
+                  <label className="kg-choice">
+                    <div>
+                      <select
+                        aria-label={t.vehicle}
+                        value={vehicle}
+                        onChange={(e) => setVehicle(Number(e.target.value))}
+                      >
+                        {vehicles.map((a, i) => (
+                          <option key={a.id} value={i}>
+                            {a.id} · {t[classes[a.paint]]}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown size={17} />
+                    </div>
+                  </label>
+                  {vehicles.slice(0, 3).map((a, i) => (
+                    <button
+                      key={i}
+                      aria-pressed={vehicles[vehicle].paint === i}
+                      onClick={() => setVehicle(vehicle - (vehicle % 3) + i)}
+                    >
+                      <img src={'/bus/' + paints[a.paint].id + '.webp?v=kovai6'} alt="" />
+                      {t[classes[a.paint]]}
                       <i />
                     </button>
                   ))}

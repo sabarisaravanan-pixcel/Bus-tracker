@@ -1,4 +1,4 @@
-import { routes, route, dwell, timetable, vehicles, serves, type Route } from './network.ts'
+import { routes, route, classes, dwell, timetable, vehicles, serves, type Route } from './network.ts'
 
 export const relayTTL = 22_000
 export const retention = 6 * 3600_000
@@ -73,8 +73,15 @@ const rate = (trip: Trip) => trip.speed / (trip.slow ? 1.75 : 1)
 function runningTime(t: Trip, now: number) {
   return t.elapsed + (t.mode === 'run' ? (Math.max(0, now - t.anchor) * rate(t)) / 1000 : 0)
 }
+// The departure is an absolute instant. This also works when no crew tab is open.
+export function effective(t: Trip, now: number): Trip {
+  if (t.mode !== 'wait' || !t.depart || t.depart > now) return t
+  return { ...t, mode: 'run', started: t.depart, anchor: t.depart, depart: 0, elapsed: 0 }
+}
 export type Command = 'start' | 'hold' | 'slow' | 'signal' | 'advance' | 1 | 10 | 30
 export function control(t: Trip, command: Command, now: number): Trip {
+  t = effective(t, now)
+  if (command === 'start' && t.mode !== 'wait') return t
   const anchor = Math.max(now, t.anchor)
   const times = timetable(route(t.line), t.started)
   const elapsed = Math.min(runningTime(t, anchor), times.at(-1)!)
@@ -115,8 +122,10 @@ function snapshot(
   auto?: { reg: string; paint: number },
   unreached = false,
 ) {
+  t = effective(t, now)
   const line = route(t.line)
-  const times = timetable(line, t.started)
+  const departure = t.depart || t.started
+  const times = timetable(line, departure)
   const source: Source = auto
     ? 'auto'
     : !t.lost
@@ -146,7 +155,7 @@ function snapshot(
             ? 'boarding'
             : 'moving'
   const wait = Math.max(0, t.depart - now)
-  const overdue = waiting && !wait
+  const overdue = waiting && !t.depart
   const eta = times.map((target, i) => {
     if (stale || overdue) return null
     if (i < p.current || (i === p.current && p.part > 0)) return null
@@ -155,6 +164,8 @@ function snapshot(
   const vehicle = vehicles[t.vehicle]
   return {
     id: t.id,
+    departure,
+    kind: classes[(auto?.paint ?? vehicle.paint) % 3],
     reg: auto?.reg ?? vehicle.id,
     paint: auto?.paint ?? vehicle.paint,
     custom: !auto,
@@ -176,21 +187,29 @@ export type Bus = ReturnType<typeof snapshot>
 export function tracked(t: Trip, now: number, relay = 0, unreached = false) {
   return snapshot(t, now, relay, undefined, unreached)
 }
-// Each route direction has staggered departures. IDs and start times stay fixed
-// throughout one run, preventing a freshly dispatched bus inheriting a rider.
+const day = 86_400_000
+export const midnight = (ms: number) => Math.floor((ms + 19_800_000) / day) * day - 19_800_000
+
+// A service remains the same bus across countdown zero, midnight and polling.
+// Include the two following slots, all active runs and the last finished run.
+// No extra daytime frequency is silently generated at night.
 export function fleet(now: number, feed: Feed, offline = false) {
   const buses: Bus[] = []
-  if (feed.trip) buses.push(tracked(feed.trip, offline ? feed.now : now, feed.relay, offline))
-  routes.forEach((line, index) => {
-    const headway = 10 * 60 * 1000
-    const first = Math.floor((now + index * 47000) / headway) * headway - index * 47000
-    for (let k = -1; k < 9; k++) {
-      const started = first - k * headway
-      const number = Math.round((started + index * 47000) / headway)
-      const slow = (number + index) % 7 === 0
+  if (feed.trip && route(feed.trip.line))
+    buses.push(tracked(feed.trip, offline ? feed.now : now, feed.relay, offline))
+  const today = midnight(now)
+  routes.forEach((line) => {
+    const slots = line.slots
+    let i = slots.findIndex((x) => today + x * 60000 > now)
+    if (i < 0) i = slots.length
+    for (let j = i + 1; j >= i - 1 - slots.length; j--) {
+      const pos = ((j % slots.length) + slots.length) % slots.length
+      const date = today + Math.floor(j / slots.length) * day
+      const started = date + slots[pos] * 60_000
       const wait = started > now
+      const { n, slow } = assignment(line, date, pos)
       const t: Trip = {
-        id: line.id + '-' + number,
+        id: line.id + '-' + started,
         line: line.id,
         mode: wait ? 'wait' : 'run',
         vehicle: 0,
@@ -203,13 +222,105 @@ export function fleet(now: number, feed: Feed, offline = false) {
         slow,
         completed: 0,
       }
-      if (runningTime(t, now) > timetable(line, started).at(-1)! + 30) continue
-      const n = index * 10 + (number % 10)
-      buses.push(snapshot(t, now, 0, { reg: 'TN 38 N ' + (6200 + n), paint: n % 3 }))
+      const bus = snapshot(t, now, 0, { reg: 'TN 38 N ' + (6200 + n), paint: n % 3 })
+      buses.push(bus)
+      // A later bus can overtake a delayed one. Search a full slow-trip
+      // window before retiring older services, including across midnight.
+      if (bus.atEnd && now - started > 2 * 3600_000) break
     }
   })
   return buses
 }
+
+function assignment(line: Route, date: number, pos: number) {
+  const index = line.index * 2 + Number(line.reverse)
+  const number = Math.floor((date + 19_800_000) / day) * line.slots.length + pos
+  return { n: index * 50 + (((number % 50) + 50) % 50), slow: (number + index) % 11 === 0 }
+}
+export function dayBoard(line: Route, i: number, now: number) {
+  const today = midnight(now)
+  const results: { at: number; kind: Bus['kind'] }[] = []
+  for (const date of [today - day, today]) {
+    line.slots.forEach((minute, pos) => {
+      const start = date + minute * 60_000
+      const { n, slow } = assignment(line, date, pos)
+      const at = start + (timetable(line, start)[i] + (i ? dwell : 0)) * 1000 * (slow ? 1.75 : 1)
+      if (at >= today && at < today + day) results.push({ at, kind: classes[n % 3] })
+    })
+  }
+  return results.sort((a, b) => a.at - b.at)
+}
+export function rehearsal(
+  bus: Bus,
+  board: number,
+  now: number,
+  started: number,
+  exit = bus.line.stops.length - 1,
+): Bus {
+  const elapsed = timetable(bus.line, bus.departure)[board] + (board ? dwell : 0)
+  const result = snapshot(
+    {
+      id: bus.id,
+      line: bus.line.id,
+      vehicle: 0,
+      mode: 'run',
+      started: bus.departure,
+      anchor: started,
+      elapsed,
+      speed: 30,
+      slow: bus.slow,
+      lost: 0,
+      completed: 0,
+      depart: 0,
+    },
+    now,
+    0,
+    { paint: bus.paint, reg: bus.reg },
+  )
+  if (result.current < exit) return result
+  const arrival =
+    started + ((timetable(bus.line, bus.departure)[exit] - elapsed) * 1000 * (bus.slow ? 1.75 : 1)) / 30
+  return {
+    ...result,
+    atEnd: true,
+    current: exit,
+    next: exit,
+    state: 'arrived',
+    standing: true,
+    part: 0,
+    velocity: 0,
+    kmh: 0,
+    elapsed: timetable(bus.line, bus.departure)[exit],
+    eta: result.eta.map((_, i) => (i === exit ? arrival : null)),
+  }
+}
+export function stopDeparture(b: Bus, i: number) {
+  const stopTime = timetable(b.line, b.departure)[i]
+  return (
+    b.departure +
+    ((stopTime + (i > 0 && i < b.line.stops.length - 1 ? dwell : 0)) * 1000 * (b.slow ? 1.75 : 1)) /
+      b.rate
+  )
+}
+function fits(b: Bus, from: string, to: string, query: string) {
+  const q = query.trim().toLowerCase().replace(/\s+/g, '')
+  return (
+    serves(b.line, from, to) &&
+    (!q || [b.reg, b.line.no].some((x) => x.toLowerCase().replace(/\s+/g, '').includes(q)))
+  )
+}
+// Keep the latest departed service separate from boardable results. Never
+// infer a passed stop just from a clock when the trip is held or offline.
+export function previous(buses: Bus[], from: string, to: string, query = '') {
+  if (!from) return
+  return buses
+    .filter((b) => fits(b, from, to, query) && !upcoming(b, b.line.stops.indexOf(from)))
+    .sort(
+      (a, b) =>
+        stopDeparture(b, b.line.stops.indexOf(from)) - stopDeparture(a, a.line.stops.indexOf(from)),
+    )[0]
+}
+
 export function indices(bus: Bus, from: string, to: string) {
   const { line } = bus
   const board = from
@@ -219,20 +330,23 @@ export function indices(bus: Bus, from: string, to: string) {
   return { board, exit }
 }
 export function matching(buses: Bus[], from: string, to: string, query = '') {
-  const q = query.trim().toLowerCase().replace(/\s+/g, '')
   const time = (b: Bus) => b.eta[indices(b, from, to).board] ?? Infinity
   return buses
     .filter((b) => {
-      if (!serves(b.line, from, to)) return false
-      if (q && ![b.reg, b.line.no].some((x) => x.toLowerCase().replace(/\s+/g, '').includes(q)))
-        return false
-      if (!from && !to) return true
+      if (!fits(b, from, to, query)) return false
+      if (!from && !to) return b.custom || !b.atEnd
       const { board, exit } = indices(b, from, to)
       return board < exit && b.current + (b.part > 0 ? 1 : 0) <= board && !b.atEnd
     })
     .sort(
       (a, b) =>
-        Number(b.custom) - Number(a.custom) || time(a) - time(b) || a.line.no.localeCompare(b.line.no),
+        (!from && !to
+          ? Number(b.custom) - Number(a.custom) ||
+            Number(a.state === 'waiting') - Number(b.state === 'waiting')
+          : 0) ||
+        time(a) - time(b) ||
+        Number(b.custom) - Number(a.custom) ||
+        a.line.no.localeCompare(b.line.no),
     )
 }
 export function upcoming(bus: Bus, idx: number) {

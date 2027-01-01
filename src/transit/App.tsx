@@ -88,6 +88,15 @@ export function Tracker({
           </button>
         </div>
       </div>
+      {service.local && (
+        <div className="kg-msg" role="status">
+          {t.local}
+          <button onClick={() => window.location.reload()}>
+            <RefreshCw />
+            {old.retry}
+          </button>
+        </div>
+      )}
       {preview && (
         <div className="kg-msg">
           {t.preview}
