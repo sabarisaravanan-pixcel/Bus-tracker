@@ -238,7 +238,7 @@ header {
   position: absolute;
   inset: 19% 0 55px;
   margin-inline: auto;
-  width: min(96%, calc(var(--unit) * 130));
+  width: min(96%, calc(var(--unit) * 175));
   display: grid;
   grid-template: 100% / 100%;
   place-items: center;
@@ -1355,5 +1355,68 @@ dialog small {
   .language-picker[open],
   .inputs > * {
     animation: none !important;
+  }
+}
+
+/* The orbit surface shares the original photograph's space. */
+.bus-3d {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+.bus-3d canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+.bus-3d::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: var(--ground-y);
+  width: var(--ground-width);
+  height: 18%;
+  transform: translate(-50%, -50%) rotate(var(--ground-angle));
+  background: radial-gradient(closest-side, #010312f0 19%, #020515aa 65%, transparent);
+  filter: blur(4px);
+}
+.turning .bus-shot {
+  opacity: 0;
+  transition-duration: 0.1s;
+}
+.turning .bus-3d {
+  opacity: 1;
+}
+.bus-nav .turn-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 22px;
+  font-variant-numeric: tabular-nums;
+  padding-inline: 8px;
+}
+.drag-short {
+  display: none;
+}
+@media (max-width: 735px) {
+  .drag-tip {
+    display: none;
+  }
+  .drag-short {
+    display: inline;
+  }
+  .bus-nav .turn-label {
+    padding-inline: 0;
+    gap: 4px;
+  }
+}
+@media (max-width: 352px) {
+  .bus-nav .turn-label svg {
+    width: 14px;
+    height: 14px;
   }
 }

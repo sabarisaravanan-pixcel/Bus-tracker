@@ -1,11 +1,26 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Check, ChevronLeft, ChevronRight, Maximize, Minimize, Pause, Play } from 'lucide-react'
+import {
+  Check,
+  RotateCcw,
+  Rotate3d,
+  ChevronLeft,
+  ChevronRight,
+  Maximize,
+  Minimize,
+  Pause,
+  Play,
+} from 'lucide-react'
 import type { Copy } from '../i18n.ts'
-import { busIndex, paints, swipeDirection } from './paints.ts'
+import { paints } from './paints.ts'
+import { turntable } from './turntable.ts'
 
 export function Stage({ t, expanded, toggle }: { t: Copy; expanded: boolean; toggle: () => void }) {
   const stage = useRef<HTMLElement>(null)
-  const swipe = useRef<{ id: number; x: number; y: number } | null>(null)
+  const scene = useRef<HTMLDivElement>(null)
+  const view = useRef<ReturnType<typeof turntable> | null>(null)
+  const [degrees, setDegrees] = useState(0)
+  const [failed, setFailed] = useState(false)
+  const [attempt, retry] = useState(0)
   const [paint, setPaint] = useState(0)
   const [playing, setPlaying] = useState(false)
 
@@ -19,17 +34,33 @@ export function Stage({ t, expanded, toggle }: { t: Copy; expanded: boolean; tog
   }, [])
 
   useEffect(() => {
-    if (!playing) return
-    const timer = window.setInterval(() => {
-      if (!document.hidden) setPaint((i) => busIndex(i + 1))
-    }, 4500)
-    return () => window.clearInterval(timer)
-  }, [playing])
-
-  function show(index: number) {
     setPlaying(false)
-    setPaint(busIndex(index))
+    setFailed(false)
+    setDegrees(0)
+    const engine = turntable(
+      scene.current!,
+      paint,
+      (angle, running) => {
+        setDegrees(angle)
+        setPlaying(running)
+      },
+      () => {
+        setPlaying(false)
+        setFailed(true)
+      },
+    )
+    view.current = engine
+    return () => {
+      engine.close()
+      view.current = null
+    }
+  }, [paint, attempt])
+  function show(i: number) {
+    if (i === paint) view.current?.home()
+    else setPaint(i)
   }
+  const inMotion = degrees !== 0 || playing
+  const hint = failed ? t.retry : inMotion ? t.reset : t.rotate
   const playText = playing ? t.pause : t.play
   const viewText = expanded ? t.exit : t.expand
   return (
@@ -41,26 +72,27 @@ export function Stage({ t, expanded, toggle }: { t: Copy; expanded: boolean; tog
         className="vehicle"
         tabIndex={0}
         role="slider"
-        aria-label={t.color}
-        aria-valuemin={1}
-        aria-valuemax={paints.length}
-        aria-valuenow={paint + 1}
-        aria-valuetext={t.colors[paint]}
+        aria-label={t.bus + ' · ' + t.colors[paint] + '. ' + t.rotate}
+        aria-valuemin={0}
+        aria-valuemax={360}
+        aria-valuenow={degrees}
+        aria-valuetext={degrees + '°'}
         onKeyDown={(e) => {
           switch (e.key) {
             case 'ArrowLeft':
             case 'ArrowDown':
-              show(paint - 1)
+              view.current?.step(-15)
               break
             case 'ArrowRight':
             case 'ArrowUp':
-              show(paint + 1)
+              view.current?.step(15)
               break
             case 'Home':
-              show(0)
+              view.current?.home()
               break
-            case 'End':
-              show(paints.length - 1)
+            case ' ':
+            case 'Enter':
+              view.current?.toggle()
               break
             default:
               return
@@ -69,20 +101,22 @@ export function Stage({ t, expanded, toggle }: { t: Copy; expanded: boolean; tog
         }}
         onPointerDown={(e) => {
           if (!e.isPrimary || e.button !== 0) return
-          swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
           e.currentTarget.setPointerCapture(e.pointerId)
+          view.current?.start(e.clientX)
+        }}
+        onPointerMove={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) view.current?.move(e.clientX)
         }}
         onPointerUp={(e) => {
-          const start = swipe.current
-          if (!start || start.id !== e.pointerId) return
-          swipe.current = null
-          const step = swipeDirection(e.clientX - start.x, e.clientY - start.y)
-          if (step) show(paint + step)
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            view.current?.move(e.clientX)
+            e.currentTarget.releasePointerCapture(e.pointerId)
+            view.current?.release()
+          }
         }}
-        onLostPointerCapture={() => {
-          swipe.current = null
-        }}
+        onLostPointerCapture={() => view.current?.release()}
       >
+        <div ref={scene} className="bus-3d" aria-hidden="true" />
         {paints.map(({ id, width, height }, i) => (
           <div
             key={id}
@@ -119,11 +153,35 @@ export function Stage({ t, expanded, toggle }: { t: Copy; expanded: boolean; tog
           ))}
         </div>
         <div className="bus-nav">
-          <button aria-label={t.previous} title={t.previous} onClick={() => show(paint - 1)}>
+          <button aria-label={t.turnLeft} title={t.turnLeft} onClick={() => view.current?.step(-30)}>
             <ChevronLeft />
           </button>
-          <span aria-live={playing ? 'off' : 'polite'}>{t.colors[paint]}</span>
-          <button aria-label={t.next} title={t.next} onClick={() => show(paint + 1)}>
+          <button
+            className="turn-label"
+            title={hint}
+            aria-label={hint}
+            onClick={() => {
+              if (failed) retry((v) => v + 1)
+              else if (inMotion) view.current?.home()
+              else view.current?.step(45)
+            }}
+          >
+            {failed ? (
+              t.retry
+            ) : inMotion ? (
+              <>
+                <RotateCcw />
+                {degrees}°
+              </>
+            ) : (
+              <>
+                <Rotate3d />
+                <span className="drag-tip">{t.rotate}</span>
+                <span className="drag-short">360°</span>
+              </>
+            )}
+          </button>
+          <button aria-label={t.turnRight} title={t.turnRight} onClick={() => view.current?.step(30)}>
             <ChevronRight />
           </button>
         </div>
@@ -132,7 +190,7 @@ export function Stage({ t, expanded, toggle }: { t: Copy; expanded: boolean; tog
             className="round"
             aria-label={playText}
             title={playText}
-            onClick={() => setPlaying(!playing)}
+            onClick={() => (failed ? retry((v) => v + 1) : view.current?.toggle())}
           >
             {playing ? <Pause /> : <Play />}
           </button>

@@ -15,7 +15,9 @@ Choose **Passenger** or **Conductor**, tap **Use demo details**, then **Sign in*
 
 Use the fictional accounts above. Never enter real staff credentials or a ticket machine password. Bus 95 from Singanallur to Gandhipuram is an illustration. There is no connection to TNSTC, ETM devices, payments or location services. Live tracking, fares, trip controls and arrival predictions are outside Part 1.
 
-Choose the yellow and red, blue and yellow, or magenta and yellow bus using the swatches, arrows or a horizontal swipe. With the image focused, use the arrow keys, **Home** or **End**. The play button cycles through the buses. Expand the view to inspect each bus and press **Esc** to return.
+Choose a bus with the three colour swatches. Drag it horizontally to turn it through 360° or tap the left and right controls to rotate by 30°. **Play** spins the selected bus until you pause it. Tap the angle to reset to the original photo. Expand the view for a closer look and press **Esc** to return.
+
+With the bus focused, use the arrow keys for 15° steps, **Space** to play or pause and **Home** to reset. The viewer uses WebGL 2 when available and can render the same 3D model on a 2D canvas when hardware acceleration is disabled.
 
 ## Run the browser demo
 
@@ -67,12 +69,13 @@ The Python tests run against temporary SQLite files. To test PostgreSQL, set `KO
 | --- | --- |
 | `src/main.tsx`, `src/style.css`, `src/copy.ts` | React, TypeScript, Tailwind CSS, Motion, interface and English and Tamil strings |
 | `src/i18n.ts`, `src/languages/`, `src/LanguagePicker.tsx` | Language settings, additional translations and language selection |
-| `src/bus/` | Photo gallery, swipe handling and keyboard controls |
+| `src/bus/` | Bus geometry, camera, rendering, touch and keyboard controls |
 | `public/bus/` | Three transparent WebP bus images in the original camera angles |
+| `public/models/` | Front, side and rear textures for the three models |
 | `src/access.ts`, `src/client.ts` | Role validation, test identities and the choice between browser demo and API |
 | `server/main.py` | FastAPI registration, login, session lookup and logout with SQLite or PostgreSQL |
 
-The bus images are AI recreations based on reference photos. Their Tamil signs, route numbers and plates are illustrative. The example route in the header is independent of the vehicles pictured.
+The bus images are AI recreations based on reference photos. The 3D models approximate the angles hidden in those photos. Their Tamil signs, route numbers and plates are illustrative. The example route in the header is independent of the vehicles pictured.
 
 Headings prefer locally available Beloved Script. The bundled fallback is Dancing Script. Body text uses locally available Beloved Sans or Outfit, with Noto Sans fonts for regional scripts. Review translations with native speakers before wider release.
 
