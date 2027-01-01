@@ -29,6 +29,32 @@ class AuthTests(unittest.TestCase):
         self.client = self.enterContext(TestClient(app, base_url="https://test.local"))
         self.client.headers.update({"X-Kovai-Client": "1"})
 
+    def test_fleet_between_crew_and_rider(self):
+        import time
+        import uuid
+
+        c = self.client
+        self.assertEqual(c.get("/api/fleet").status_code, 401)
+        c.post("/api/login", json=CREW)
+        now = int(time.time() * 1000)
+        trip = dict(id=uuid.uuid4().hex, line="95-F", vehicle=0, mode="run",
+                    started=now, anchor=now, elapsed=0, speed=1, slow=False,
+                    depart=0, lost=0, completed=0)
+        rev = c.get("/api/fleet").json()["revision"]
+        command = dict(kind="control", revision=rev, trip=trip)
+        self.assertEqual(c.post("/api/fleet",json=command).status_code, 200)
+        self.assertEqual(c.post("/api/fleet",json=command).status_code, 409)
+        relay = dict(kind="relay", id=trip["id"], lease=uuid.uuid4().hex, on=True)
+        self.assertEqual(c.post("/api/fleet",json=relay).status_code, 403)
+        c.post("/api/login", json=PASSENGER)
+        self.assertEqual(c.get("/api/fleet").json()["trip"], trip)
+        self.assertEqual(c.post("/api/fleet",json=command).status_code, 403)
+        self.assertGreater(c.post("/api/fleet",json=relay).json()["relay"], 0)
+        self.assertLess(c.post("/api/fleet",json=relay | {"on": False}).json()["relay"], 0)
+        c.post("/api/login", json=CREW)
+        self.assertEqual(c.post("/api/fleet",json=command | {"revision":rev+1,"trip":None}).status_code, 200)
+        self.assertIsNone(c.get("/api/fleet").json()["trip"])
+
     def test_login_logout(self):
         c = self.client
         self.assertEqual(c.get("/api/session").status_code, 401)

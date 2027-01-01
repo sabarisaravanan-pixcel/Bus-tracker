@@ -1,15 +1,17 @@
 {
   "name": "kovai-go",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "dev:api": "vite --mode api",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build --outDir dist/client && vite build --ssr worker/index.ts --outDir dist/server",
     "build:api": "tsc --noEmit && vite build --mode api --outDir dist/api-app",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "db:generate": "drizzle-kit generate",
+    "preview": "vite preview --outDir dist/client"
   },
   "dependencies": {
     "@fontsource-variable/dancing-script": "^5.2.0",
@@ -31,6 +33,9 @@
     "@vitejs/plugin-react": "^5.1.1",
     "tailwindcss": "^4.2.1",
     "typescript": "5.9.3",
-    "vite": "^7.3.1"
+    "vite": "^7.3.1",
+    "drizzle-orm": "0.45.2",
+    "drizzle-kit": "0.31.10",
+    "@types/node": "^24.0.0"
   }
 }

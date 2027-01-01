@@ -16,3 +16,4 @@ __pycache__/
 .sites-runtime/
 .wrangler/
 .ruff_cache/
+.kg/

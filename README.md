@@ -1,44 +1,54 @@
-# KovaiGo · Coimbatore bus tracker
+# KovaiGo · Coimbatore bus simulator
 
-Part 1 is a multilingual sign-in page for a bus tracking hackathon prototype. Try it as a passenger or as the conductor assigned to a driver. The name **KovaiGo** is provisional.
+KovaiGo is a hackathon prototype for Singanallur, Gandhipuram and Ukkadam. A conductor can dispatch a vehicle and a passenger can follow that same trip, see the fare between stops and check whether the bus has actually passed.
 
-![Yellow and red KovaiGo town bus viewed from the front and side](public/bus/yellow-red.webp)
+![Yellow and red KovaiGo town bus](public/bus/yellow-red.webp)
 
-## Try the login page
+**All operating data is simulated.** Five sample routes serve 23 stops in both directions. The map is a diagram. These numbers, vehicle plates, fares and times are illustrative. There is no connection to TNSTC, ETMs or a payment system. No device location is requested or stored.
 
-Choose **Passenger** or **Conductor**, tap **Use demo details**, then **Sign in**. Check your profile and sign out to switch roles. The language menu in the top right offers English, Tamil, Hindi, Malayalam, Kannada, Telugu, Tulu (Kannada script) and Konkani (Devanagari). Changing the language leaves the current form intact. Changing roles clears credentials and animates the new fields into place. The app respects the device’s reduced motion setting.
+## Run the demo
 
-| Role | Email or driver badge | Conductor ID | Sample password |
-| --- | --- | --- | --- |
-| Passenger | `ride@example.com` | — | `KovaiRide95` |
-| Conductor | `D095` | `C095` | `TripDemo95` |
-
-Use the fictional accounts above. Never enter real staff credentials or a ticket machine password. Bus 95 from Singanallur to Gandhipuram is an illustration. There is no connection to TNSTC, ETM devices, payments or location services. Live tracking, fares, trip controls and arrival predictions are outside Part 1.
-
-Choose a bus with the three colour swatches. Drag it horizontally to turn it through 360° or tap the left and right controls to rotate by 30°. **Play** spins the selected bus until you pause it. Tap the angle to reset to the original photo. Expand the view for a closer look and press **Esc** to return.
-
-With the bus focused, use the arrow keys for 15° steps, **Space** to play or pause and **Home** to reset. The viewer uses WebGL 2 when available and can render the same 3D model on a 2D canvas when hardware acceleration is disabled.
-
-## Run the browser demo
-
-Use Node.js 22.18+ or 24 LTS and npm. In the repository folder, run
+Use Node.js 22.18+ or 24 LTS with npm. From the repository root run
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. The browser demo checks only the two examples above. It stores the language preference locally and keeps the selected demo role and expiry in the current tab. It sends no login details to a server. Run `npm run build` for the static site in `dist/`.
+Open the address printed by Vite. Pick a role and click **Use demo details**, then **Sign in**. Use two separate tabs to see both roles. The local Vite demo shares one simulated fleet through SQLite in the ignored `.kg/` directory. Demo roles are a UI convenience. Use this mode on a trusted development machine.
 
-## Run with the database
+| Role | Email or driver badge | Conductor ID | Demo password |
+| --- | --- | --- | --- |
+| Passenger | `ride@example.com` | — | `KovaiRide95` |
+| Conductor | `D095` | `C095` | `TripDemo95` |
 
-For passenger registration and server-side sessions, use Python 3.11+ with the same npm dependencies. Start in the repository folder after `npm ci`.
+**Use only fictional credentials.** The demo keeps the selected role in session storage for up to eight hours. Language selection is stored locally. Available interface languages are English, Tamil, Hindi, Malayalam, Kannada, Telugu, Tulu and Konkani. Station names are available in Tamil and English.
+
+## Demo walkthrough
+
+1. In the conductor tab pick Singanallur, route 95 and TN 38 N 5095. Choose **Set waiting** with 5 or 10 minutes. The passenger can see the parked bus. Only **Start trip** releases a manually controlled bus, even after the expected departure time.
+2. In the passenger tab select Sungam and Gandhipuram, or search for 5095. Look for the ₹8 sample fare. The complete route costs ₹12. Select the result to see its diagram and stop times in IST. Tap a stop for its estimate and use the crosshair to follow the vehicle.
+3. Start the bus in the conductor tab. Use **Traffic stop** to hold its position. Its ETA moves later while the bus remains at the same place. **Resume trip** restarts it. **Slow traffic** changes the travel rate. The 10× and 30× options compress elapsed time and predicted arrival intervals for presentations.
+4. Choose **I’m on board** on the controlled bus in the passenger tab. Select **Lose GPS** on the conductor side. The position freezes and unknown arrival times show a dash. Enable **Passenger backup** to relay a synthetic progress signal. **Restore GPS** puts the crew signal back in charge. A backup expires after 22 seconds without a heartbeat. No coordinates come from the device.
+5. Use **Advance one stop** until arrival. Choose a wait time and **Return trip** to reverse the route with the same vehicle. A new trip has its own tracking identity. Choose **End trip** to clear the dispatch. The **Passenger view** control also lets one presenter see both sides without logging out.
+
+The simulator accepts one manually controlled trip at a time alongside automatically staggered departures. A dispatch expires after six hours without a crew update. Changes normally appear in other visible tabs on the next poll, about three seconds later. Revision checks reject conflicting writes.
+
+## Login page and accessibility
+
+Choose among the three colours. Drag the bus horizontally, use the rotation controls or press **Play** to spin the selected bus. Tap the angle for the original picture. With the bus focused, use arrow keys, **Space** and **Home**. Use **Esc** to exit expanded mode. A software renderer supports browsers without WebGL 2.
+
+The buses are AI recreations based on the reference photos. The 3D views approximate the unseen angles. The generated backdrop and local Beloved font preference are retained. Bundled alternatives are Dancing Script, Outfit and Noto Sans. Review regional translations with native speakers before a public release. The [3D bus showcase](https://github.com/alagappan567/bus-3d-ticket-booking-website-showcase) inspired the login screen.
+
+## Run the account-backed version
+
+The optional FastAPI version includes passenger registration, password verification, server-side sessions and role checks on fleet mutations. Use Python 3.11+ with the same npm dependencies.
 
 ```sh
 python -m venv .venv
 ```
 
-Activate the environment with `source .venv/bin/activate` on macOS or Linux, or `.\.venv\Scripts\Activate.ps1` in Windows PowerShell. Then run
+Activate with `source .venv/bin/activate` on macOS or Linux or `.\.venv\Scripts\Activate.ps1` in Windows PowerShell. Then run
 
 ```sh
 python -m pip install -r requirements.txt
@@ -46,37 +56,38 @@ npm run build:api
 python -m uvicorn server.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open [the local app](http://127.0.0.1:8000/). FastAPI serves the API and its own UI build at the same origin. Use a test email and a password of at least 10 characters to create a passenger account. Only the seeded conductor is available. If you switch back from a static build, rerun `npm run build:api` before starting the server.
+Open [the local app](http://127.0.0.1:8000/). To test separate roles concurrently in this mode, use separate browser profiles because the cookie is shared between tabs. Register a test passenger using a password of at least ten characters. Crew access uses the seeded example.
 
-- SQLite uses `kovai.sqlite3` by default. Set `KOVAI_DB` to select another file.
-- For PostgreSQL, set `DATABASE_URL` in the server environment to a dedicated empty PostgreSQL database. Tables and sample users are created on startup.
-- Passwords are salted and hashed with scrypt. Sessions use an eight-hour HTTP-only cookie. The database stores a digest of the session token. Sign-out revokes it.
-- Keep this server local. The public demo accounts and development rate limits are for testing only. Remove the sample accounts and arrange authorized crew provisioning before using any real data.
+- SQLite uses `kovai.sqlite3` by default. Set `KOVAI_DB` for a different file or `DATABASE_URL` for a dedicated PostgreSQL database.
+- Passwords are salted and hashed with scrypt. The server stores token digests and uses an eight-hour HTTP-only cookie. Signing out revokes the session.
+- Use this prototype locally. Replace the example accounts, test data, simulation controls and development rate limits before connecting any real organisation or service.
 
-## Verify
+## Builds and verification
 
 ```sh
 npm run typecheck
 npm test
+npm run build
+npm run preview
 python -m unittest discover -s tests -v
 ```
 
-The Python tests run against temporary SQLite files. To test PostgreSQL, set `KOVAI_TEST_POSTGRES` to a **disposable test database only**. The expiry test invalidates every session in that database.
+The Python tests use temporary SQLite files. Use `KOVAI_TEST_POSTGRES` only for a disposable test database. The expiry test invalidates every session in it.
 
-## Project map
+The hosted build serves `dist/client` assets with a Worker in `dist/server/index.js`. It expects a private host that supplies a trusted authenticated user ID and a D1 binding named `DB`. One owner can test both demo roles across devices. The host separates sandboxes by that ID. Never accept identity headers directly from the public internet. Local Vite uses the same fleet handler with a local SQLite adapter. The Python build is independent of the Worker. Generated builds, device databases, credentials and host project identity stay out of the public source tree.
 
-| Path | Purpose |
+## Data and architecture
+
+| Location | Purpose |
 | --- | --- |
-| `src/main.tsx`, `src/style.css`, `src/copy.ts` | React, TypeScript, Tailwind CSS, Motion, interface and English and Tamil strings |
-| `src/i18n.ts`, `src/languages/`, `src/LanguagePicker.tsx` | Language settings, additional translations and language selection |
-| `src/bus/` | Bus geometry, camera, rendering, touch and keyboard controls |
-| `public/bus/` | Three transparent WebP bus images in the original camera angles |
-| `public/models/` | Front, side and rear textures for the three models |
-| `src/access.ts`, `src/client.ts` | Role validation, test identities and the choice between browser demo and API |
-| `server/main.py` | FastAPI registration, login, session lookup and logout with SQLite or PostgreSQL |
+| `src/transit/network.json` | Terminal IDs, bilingual names, diagram positions, ordered stops, per-leg minutes and kilometres, stage fares and vehicles |
+| `src/transit/network.ts` | Direction, route lookup, fare and timing adapters |
+| `src/transit/eta.ts` | Inverse-distance weighted seven-neighbour model using synthetic travel samples, leg length and hour |
+| `src/transit/engine.ts` | Fleet, stop progression, layovers, traffic, signal selection and ETA updates |
+| `src/transit/App.tsx`, `Passenger.tsx`, `Crew.tsx`, `Map.tsx`, `Detail.tsx` | Responsive screens, diagram, trip controls and stop-by-stop itinerary |
+| `src/transit/useService.ts` | Polling, clock alignment and opt-in simulated rider heartbeats |
+| `src/bus/`, `public/bus/`, `public/models/` | Interactive viewer, original cutouts and texture sheets |
+| `worker/`, `db/`, `drizzle/`, `scripts/devFleet.ts` | Hosted fleet API, migrations and local preview adapter |
+| `server/main.py` | Optional session-backed FastAPI service and fleet records |
 
-The bus images are AI recreations based on reference photos. The 3D models approximate the angles hidden in those photos. Their Tamil signs, route numbers and plates are illustrative. The example route in the header is independent of the vehicles pictured.
-
-Headings prefer locally available Beloved Script. The bundled fallback is Dancing Script. Body text uses locally available Beloved Sans or Outfit, with Noto Sans fonts for regional scripts. Review translations with native speakers before wider release.
-
-The backdrop is a generated cityscape. The [3D bus showcase](https://github.com/alagappan567/bus-3d-ticket-booking-website-showcase) inspired the visual direction.
+The estimator has no measured accuracy for real public transport. To switch to approved operator data, provide consistently ordered stop IDs, directions, fare stages, vehicle IDs and route geometry. Replace the fare adapter if fares depend on stop pairs. Replace simulated positions with authorised timestamped positions matched to the right trip, and train and evaluate predictions on held-out real journeys. Keep unknown or stale locations explicit. Layout coordinates in this demo are schematic units, never latitude or longitude.

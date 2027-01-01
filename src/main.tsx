@@ -16,7 +16,6 @@ import {
   LoaderCircle,
   BadgeCheck,
   IdCard,
-  LogOut,
 } from 'lucide-react'
 import {
   blank,
@@ -33,6 +32,7 @@ import { readLocale, translations, type Copy, type Locale } from './i18n.ts'
 import { LanguagePicker } from './LanguagePicker'
 import { Stage } from './bus/Stage'
 import './style.css'
+import { Tracker } from './transit/App'
 
 type Msg = keyof Copy['errors']
 function message(e: unknown): Msg {
@@ -132,6 +132,7 @@ function App() {
     try {
       const data = await login(role, fields, register)
       setAccount(data)
+      window.scrollTo(0, 0)
       setFields(blank)
       setShow(false)
       setFilled(false)
@@ -214,6 +215,21 @@ function App() {
       </div>
     )
   }
+  if (account)
+    return (
+      <Tracker
+        locale={locale}
+        setLocale={setLocale}
+        account={account}
+        busy={pending}
+        error={error ? t.errors[error] : undefined}
+        leave={leave}
+        expired={() => {
+          setAccount(null)
+          select(role)
+        }}
+      />
+    )
   return (
     <MotionConfig reducedMotion="user">
       <main className={'page' + (expanded ? ' expanded' : '') + (locale !== 'en' ? ' regional' : '')}>
@@ -259,33 +275,6 @@ function App() {
               <LoaderCircle className="animate-spin" />
               {t.wait}
             </div>
-          ) : account ? (
-            <section className="signed" role="status">
-              <div className="dock-top">
-                <div className="status">
-                  <CircleCheck size={22} />
-                  {register ? t.verified : t.signed}
-                </div>
-                <button className="logout" onClick={leave} disabled={pending}>
-                  <LogOut size={17} />
-                  {t.out}
-                </button>
-              </div>
-              <div className="profile">
-                <div className="profile-main">
-                  <span className="avatar">{passenger ? <UserRound /> : <ContactRound />}</span>
-                  <div>
-                    <h1>{passenger ? t.passName : t.crewName}</h1>
-                    <p>
-                      {passenger
-                        ? account.email
-                        : t.driver + ' ' + account.driver + ' · ' + t.crew + ' ' + account.conductor}
-                    </p>
-                  </div>
-                </div>
-                <p className="info">{account.demo ? t.successInfo : t.personalInfo}</p>
-              </div>
-            </section>
           ) : (
             <form onSubmit={submit} noValidate aria-label={t[role] + ' ' + t.submit}>
               <fieldset disabled={pending}>

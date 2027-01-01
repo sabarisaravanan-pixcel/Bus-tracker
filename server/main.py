@@ -1,8 +1,9 @@
-"""KovaiGo Part 1. Same-origin API for a local prototype, with sample crew IDs."""
+"""KovaiGo. Same-origin API for a local prototype, with sample crew IDs."""
 
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import secrets
@@ -37,6 +38,10 @@ SCHEMA = [
         digest TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(account_id),
         expires BIGINT NOT NULL)""",
     "CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires)",
+    """CREATE TABLE IF NOT EXISTS fleet_control (
+        fleet TEXT PRIMARY KEY, revision INTEGER NOT NULL, trip TEXT, updated BIGINT NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS fleet_relays (
+        lease TEXT PRIMARY KEY, trip TEXT NOT NULL, seen BIGINT NOT NULL)""",
 ]
 
 
@@ -251,6 +256,104 @@ def logout(request: Request, response: Response):
         q("DELETE FROM sessions WHERE digest=?", (digest(request.cookies.get(COOKIE, "")),))
     response.delete_cookie(COOKIE, path="/api")
     return {"ok": True}
+
+
+# The local API uses one shared fleet. The hosted demo isolates each visitor.
+NETWORK = json.loads((ROOT / "src/transit/network.json").read_text(encoding="utf-8"))
+LINES = {line["no"] + suffix for line in NETWORK["lines"] for suffix in ("-R", "-F")}
+TRIP_TTL = 6 * 3600_000
+
+
+class Trip(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    id: str = Field(pattern=r"^[a-zA-Z0-9-]{1,50}$")
+    line: str
+    vehicle: int = Field(ge=0, lt=len(NETWORK["vehicles"]))
+    mode: Literal["run", "hold", "wait"]
+    started: int = Field(ge=0)
+    anchor: int = Field(ge=0)
+    elapsed: float = Field(ge=0, le=86400)
+    speed: Literal[1, 10, 30]
+    slow: bool
+    depart: int = Field(ge=0)
+    lost: int = Field(ge=0)
+    completed: int = Field(ge=0, lt=10000)
+
+
+class SetTrip(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["control"]
+    revision: int = Field(ge=0)
+    trip: Trip | None
+
+
+class Relay(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["relay"]
+    id: str = Field(pattern=r"^[a-zA-Z0-9-]{1,50}$")
+    lease: str = Field(pattern=r"^[a-zA-Z0-9-]{8,50}$")
+    on: bool
+
+
+def snapshot(q, now):
+    row = q("SELECT revision,trip,updated FROM fleet_control WHERE fleet=?", ("demo",)).fetchone()
+    trip = json.loads(row[1]) if row and row[1] and row[2] > now - TRIP_TTL else None
+    relay = None
+    if trip:
+        relay = q(
+            """SELECT CASE WHEN MAX(seen)>? THEN MAX(seen) ELSE -MAX(ABS(seen)) END
+               FROM fleet_relays WHERE trip=?""", (now - 22000, trip["id"])
+        ).fetchone()[0]
+    return {"now": now, "revision": row[0] if row else 0, "trip": trip, "relay": relay or 0}
+
+
+@app.get("/api/fleet")
+def fleet(request: Request):
+    session(request)
+    with db() as q:
+        return snapshot(q, int(time.time()*1000))
+
+
+@app.post("/api/fleet")
+def dispatch(data: SetTrip | Relay, request: Request):
+    role = session(request)["role"]
+    now = int(time.time()*1000)
+    with db() as q:
+        if not os.getenv("DATABASE_URL"):
+            q("BEGIN IMMEDIATE")
+        current = snapshot(q, now)
+        prior = current["trip"]
+        if isinstance(data, SetTrip):
+            if role != "conductor":
+                raise HTTPException(403)
+            if data.revision != current["revision"]:
+                return JSONResponse(current, 409)
+            t = data.trip
+            if t and (t.line not in LINES or not now-TRIP_TTL <= t.anchor <= now+15000
+                      or max(t.started, t.lost)>t.anchor or t.depart>now+601000):
+                raise HTTPException(422)
+            updated = q(
+                """INSERT INTO fleet_control(fleet,revision,trip,updated) VALUES(?,?,?,?)
+                   ON CONFLICT(fleet) DO UPDATE SET revision=excluded.revision,
+                   trip=excluded.trip,updated=excluded.updated WHERE fleet_control.revision=?""",
+                ("demo", data.revision+1, t.model_dump_json() if t else None, now, data.revision)
+            )
+            if updated.rowcount != 1:
+                return JSONResponse(snapshot(q, now), 409)
+            if prior and (not t or prior["id"] != t.id):
+                q("DELETE FROM fleet_relays WHERE trip=?", (prior["id"],))
+        else:
+            if role != "passenger":
+                raise HTTPException(403)
+            if not prior or prior["id"] != data.id:
+                return JSONResponse(current, 409)
+            if data.on:
+                q("""INSERT INTO fleet_relays(lease,trip,seen) VALUES(?,?,?)
+                    ON CONFLICT(lease) DO UPDATE SET trip=excluded.trip, seen=excluded.seen""",
+                  (data.lease, data.id, now))
+            else:
+                q("UPDATE fleet_relays SET seen=? WHERE lease=? AND trip=?", (-now,data.lease,data.id))
+        return snapshot(q, now)
 
 
 ui = ROOT / "dist" / "api-app"
